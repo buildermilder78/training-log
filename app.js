@@ -376,7 +376,7 @@ function renderHome() {
 
   html += '<div class="counters">' +
     '<button class="counter" data-a="yoga"><span class="lbl" style="color:' + ACT.yoga.text + '">' + icon('yoga') + 'Yoga</span><span class="num">' + yS + '<small> ' + (yS === 1 ? 'day' : 'days') + '</small></span><span class="tiny muted">' + (didOn('yoga', t) ? 'Done today' : esc(shortProgram(y)) + ' ' + y.day + '/' + y.length) + '</span></button>' +
-    '<button class="counter' + (openCount ? ' open' : '') + '" data-a="meditate"><span class="lbl" style="color:#F2D45C">' + icon('meditate') + 'Meditate</span><span class="num">' + mS + '<small> ' + (mS === 1 ? 'day' : 'days') + '</small></span><span class="tiny" style="color:' + (openCount ? '#F2D45C' : '#A3A9B4') + '">' + (openCount === 2 ? '2 open today' : openCount === 1 ? (slots.morning ? 'Evening open' : 'Morning open') : 'Both done') + '</span></button>' +
+    '<button class="counter" data-a="meditate"><span class="lbl" style="color:#F2D45C">' + icon('meditate') + 'Meditate</span><span class="num">' + mS + '<small> ' + (mS === 1 ? 'day' : 'days') + '</small></span><span class="tiny" style="color:' + (openCount ? '#F2D45C' : '#A3A9B4') + '">' + (openCount === 2 ? '2 open today' : openCount === 1 ? (slots.morning ? 'Evening open' : 'Morning open') : 'Both done') + '</span></button>' +
     '<button class="counter" data-a="abstain"><span class="lbl">' + icon('shield') + '0,0</span>' +
       (smoke == null && alc == null ? '<span class="tiny muted" style="margin-top:4px">Tap to set your start dates</span>' :
       '<span class="stack" style="gap:1px;margin-top:2px"><span class="duo">' + (smoke == null ? '–' : smoke) + '<small> smoke-free</small></span><span class="duo">' + (alc == null ? '–' : alc) + '<small> alcohol-free</small></span></span>') +
@@ -416,9 +416,8 @@ function logButton(k, t, slots) {
   else if (k === 'yoga') sub = didOn('yoga', t) ? 'Day ' + Math.max(1, S.settings.yoga.day - 1) + ' done' : 'Day ' + S.settings.yoga.day + ' next';
   else if (k === 'meditate') sub = slots.morning && slots.evening ? 'Both done today' : slots.morning ? 'Evening open' : slots.evening ? 'Morning open' : 'AM and PM open';
   else sub = l ? (l.min ? l.min + ' min ' : '') + rel(l.date) : 'Not logged yet';
-  const open = k === 'meditate' && !(slots.morning && slots.evening);
   const late = k === 'run' && l && diff(t, l.date) >= 7;
-  return '<button class="logbtn' + (open ? ' open' : '') + '" data-a="log" data-k="' + esc(k) + '"' + (late ? ' style="box-shadow: inset 0 0 0 1.5px #F2994A"' : '') + '><span class="chip-icon" style="background:' + a.color + ';color:' + a.ink + '">' + icon(actIcon(k)) + '</span><span class="grow"><span class="name">' + esc(a.label) + '</span><span class="sub"' + (late ? ' style="color:#F7B77A"' : '') + '>' + esc(sub) + '</span></span></button>';
+  return '<button class="logbtn" data-a="log" data-k="' + esc(k) + '"><span class="chip-icon" style="background:' + a.color + ';color:' + a.ink + '">' + icon(actIcon(k)) + '</span><span class="grow"><span class="name">' + esc(a.label) + '</span><span class="sub"' + (late ? ' style="color:#F7B77A"' : '') + '>' + esc(sub) + '</span></span></button>';
 }
 function runsThisWeek() {
   const mon = mondayOf(today());
@@ -1107,7 +1106,7 @@ async function autoBackup(force) {
 }
 
 /* ---------- Boot ---------- */
-const VERSION = '1.0.5';
+const VERSION = '1.0.6';
 load();
 if (navigator.storage && navigator.storage.persist) { navigator.storage.persist().catch(() => {}); }
 route = location.hash.slice(1) || 'home';
