@@ -961,7 +961,7 @@ function renderSettings() {
     '<label class="btn big quiet" style="cursor:pointer">Import backup file<input type="file" id="importfile" accept="application/json,.json" hidden></label>' +
     '<details open><summary class="small soft" style="min-height:44px;display:flex;align-items:center">Automatic backup to a private GitHub repo</summary><div class="stack">' +
     '<div class="tiny muted" style="line-height:1.45">When you open the app with internet and a backup is due, it saves a copy to your private repo by itself. Use a fine-grained token that can only write to that one repo.</div>' +
-    '<label class="field">Repo (owner/name)<input class="text" id="ghrepo" value="' + esc(b.repo) + '" placeholder="buildermilder78/training-log-data" autocapitalize="off" autocorrect="off"></label>' +
+    '<label class="field">Repo (owner/name)<input class="text" id="ghrepo" value="' + esc(b.repo) + '" placeholder="owner/name" autocapitalize="off" autocorrect="off"></label>' +
     '<label class="field">Token<input class="text" id="ghtoken" type="password" value="' + esc(b.token) + '" placeholder="github_pat_…" autocapitalize="off" autocorrect="off"></label>' +
     '<div class="row" style="gap:8px"><button class="btn quiet grow" data-a="ghsave">Save</button><button class="btn grow" data-a="ghnow">Back up now</button></div></div></details></div>';
   html += '<div class="card"><h2>Buttons on Today</h2><div class="small muted">Switch on what you do where you are right now. Everything else stays under More.</div>' +
@@ -978,7 +978,7 @@ handlers.pin = b => { const k = b.dataset.k; const p = S.settings.pinned; const 
 handlers.rgoal = b => { S.settings.runGoal = +b.dataset.n; save(); renderSettings(); };
 handlers.bevery = b => { S.settings.backup.every = +b.dataset.n; save(); renderSettings(); };
 handlers.setnext = b => { const i = +b.dataset.i; S.settings.cycleIndex = i; save(); renderSettings(); const c = S.settings.cycle; toast('Next: ' + [0, 1, 2].map(k => SPLIT_LABEL[c[(i + k) % c.length]]).join(', ')); };
-handlers.ghsave = () => { S.settings.backup.repo = val('#ghrepo').trim(); S.settings.backup.token = val('#ghtoken').trim(); save(); toast('Saved'); };
+handlers.ghsave = () => { S.settings.backup.repo = val('#ghrepo').trim().replace(/^https?:\/\/github\.com\//, '').replace(/\/$/, ''); S.settings.backup.token = val('#ghtoken').replace(/\s+/g, ''); save(); toast('Saved'); };
 handlers.ghnow = async () => { handlers.ghsave(); const ok = await autoBackup(true); if (ok) renderSettings(); };
 
 /* ---------- Backup ---------- */
@@ -1054,7 +1054,8 @@ async function ghPut(repo, token, path, content, message) {
 }
 async function autoBackup(force) {
   const b = S.settings.backup;
-  if (!b.repo || !b.token) { if (force) toast('Add repo and token first'); return false; }
+  if (!b.repo || !b.token) { if (force) toast(!b.repo && !b.token ? 'Type the repo name and paste the token first' : !b.repo ? 'Type the repo name first, e.g. yourname/training-log-data' : 'Paste the token first'); return false; }
+  if (!/^[\w.-]+\/[\w.-]+$/.test(b.repo)) { if (force) toast('Repo must look like owner/name'); return false; }
   if (!navigator.onLine) { if (force) toast('No internet right now'); return false; }
   if (!force && b.lastAuto && diff(today(), b.lastAuto.slice(0, 10)) < b.every) return false;
   try {
@@ -1070,7 +1071,7 @@ async function autoBackup(force) {
 }
 
 /* ---------- Boot ---------- */
-const VERSION = '1.0.3';
+const VERSION = '1.0.4';
 load();
 if (navigator.storage && navigator.storage.persist) { navigator.storage.persist().catch(() => {}); }
 route = location.hash.slice(1) || 'home';
