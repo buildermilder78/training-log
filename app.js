@@ -324,6 +324,14 @@ function renderHome() {
   let html = '';
   html += '<div class="between" style="align-items:flex-start"><div class="stack" style="gap:4px"><div class="small muted">' + esc(long(t)) + '</div><h1>Today</h1></div>' +
     '<button class="iconbtn" data-a="settings" aria-label="Settings">' + icon('gear') + '</button></div>';
+  const standalone = window.navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
+  if (ios && !standalone) {
+    html += '<div class="banner" style="flex-direction:column;align-items:flex-start;gap:6px"><b>You are in Safari, not in the app.</b><span>On iPhone, Safari and the Home Screen icon keep separate data. Tap Share, then Add to Home Screen, and always open Training Log from the icon.</span></div>';
+  }
+  if (!S.entries.length && !S.body.length) {
+    html += '<div class="card"><h2>No entries here yet</h2><div class="small muted" style="line-height:1.45">Starting fresh, or moving your data over? Import your backup file once.</div><label class="btn big" style="cursor:pointer">Import backup file<input type="file" id="importhome" accept="application/json,.json" hidden></label></div>';
+  }
   html += '<div class="row" style="gap:8px;flex-wrap:wrap">' + S.settings.milestones.filter(m => m.month >= t.slice(0, 7)).slice(-2).map(m => '<span class="pill">' + esc(m.label) + ' in ' + ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][Number(m.month.slice(5)) - 1] + '</span>').join('') + '</div>';
 
   if (due) {
@@ -355,6 +363,7 @@ function renderHome() {
 
   html += weekCard(t);
   view.innerHTML = html;
+  const ih = document.getElementById('importhome'); if (ih) ih.onchange = e => { const f = e.target.files[0]; if (f) importFile(f); };
 }
 function shortProgram(y) { const p = y.program || 'Program'; const parts = p.split(':'); return (parts[1] || parts[0]).trim().slice(0, 14); }
 function logButton(k, t, slots) {
@@ -1061,8 +1070,9 @@ async function autoBackup(force) {
 }
 
 /* ---------- Boot ---------- */
-const VERSION = '1.0.2';
+const VERSION = '1.0.3';
 load();
+if (navigator.storage && navigator.storage.persist) { navigator.storage.persist().catch(() => {}); }
 route = location.hash.slice(1) || 'home';
 render();
 setTimeout(() => autoBackup(false), 1500);
