@@ -1106,7 +1106,7 @@ async function autoBackup(force) {
 }
 
 /* ---------- Boot ---------- */
-const VERSION = '1.0.6';
+const VERSION = '1.0.7';
 load();
 if (navigator.storage && navigator.storage.persist) { navigator.storage.persist().catch(() => {}); }
 route = location.hash.slice(1) || 'home';
@@ -1114,6 +1114,13 @@ render();
 setTimeout(() => autoBackup(false), 1500);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && route === 'home') render(); });
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-  navigator.serviceWorker.register('sw.js').catch(() => {});
+  const hadController = !!navigator.serviceWorker.controller;
+  let reloading = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (hadController && !reloading && !S.draft) { reloading = true; location.reload(); }
+  });
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
+  }).catch(() => {});
 }
 })();
