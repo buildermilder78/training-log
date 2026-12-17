@@ -959,7 +959,7 @@ function renderSettings() {
     allKinds().map(k => '<div class="toggle-row"><span class="chip-icon" style="background:' + act(k).color + ';color:' + act(k).ink + '">' + icon(actIcon(k)) + '</span><span class="grow">' + esc(act(k).label) + '</span><button class="switch" role="switch" aria-checked="' + st.pinned.includes(k) + '" aria-label="' + esc(act(k).label) + ' on Today" data-a="pin" data-k="' + esc(k) + '"></button></div>').join('') + '</div>';
   html += '<div class="card"><h2>Runs per week</h2><div class="seg">' + [1, 2, 3].map(n => '<button data-a="rgoal" data-n="' + n + '" aria-pressed="' + (st.runGoal === n) + '">' + n + '</button>').join('') + '</div></div>';
   html += '<div class="card"><h2>Sleep</h2><div class="row"><label class="field grow">Bedtime<input class="text" type="time" id="setbed" value="' + esc(st.bed) + '"></label><label class="field grow">Wake up<input class="text" type="time" id="setwake" value="' + esc(st.wake) + '"></label></div></div>';
-  html += '<div class="card"><h2>Gym cycle</h2><div class="small muted">' + st.cycle.map((c, i) => (i === st.cycleIndex % st.cycle.length ? '<b style="color:#F1F2F4">' + SPLIT_LABEL[c] + '</b>' : SPLIT_LABEL[c])).join(', ') + '</div><div class="seg">' + ['legs', 'push', 'pull', 'run'].map(c => '<button data-a="setnext" data-c="' + c + '">Next: ' + SPLIT_LABEL[c] + '</button>').join('') + '</div></div>';
+  html += '<div class="card"><h2>Gym cycle</h2><div class="small muted">Tap the session that comes next. The cycle continues from there.</div><div class="seg" style="grid-auto-flow:row;grid-template-columns:repeat(3,1fr)">' + st.cycle.map((c, i) => '<button data-a="setnext" data-i="' + i + '" aria-pressed="' + (i === st.cycleIndex % st.cycle.length) + '">' + (i + 1) + '. ' + SPLIT_LABEL[c] + '</button>').join('') + '</div></div>';
   html += '<div class="tiny muted" style="text-align:center">Training Log, works offline. Version ' + VERSION + '</div>';
   view.innerHTML = html;
   ['setbed', 'setwake'].forEach(id => { document.getElementById(id).onchange = e => { st[id === 'setbed' ? 'bed' : 'wake'] = e.target.value; save(); }; });
@@ -968,7 +968,7 @@ function renderSettings() {
 handlers.pin = b => { const k = b.dataset.k; const p = S.settings.pinned; const i = p.indexOf(k); if (i >= 0) p.splice(i, 1); else p.push(k); save(); renderSettings(); };
 handlers.rgoal = b => { S.settings.runGoal = +b.dataset.n; save(); renderSettings(); };
 handlers.bevery = b => { S.settings.backup.every = +b.dataset.n; save(); renderSettings(); };
-handlers.setnext = b => { const i = S.settings.cycle.indexOf(b.dataset.c); if (i >= 0) { S.settings.cycleIndex = i; save(); renderSettings(); toast('Next up: ' + SPLIT_LABEL[b.dataset.c]); } };
+handlers.setnext = b => { const i = +b.dataset.i; S.settings.cycleIndex = i; save(); renderSettings(); const c = S.settings.cycle; toast('Next: ' + [0, 1, 2].map(k => SPLIT_LABEL[c[(i + k) % c.length]]).join(', ')); };
 handlers.ghsave = () => { S.settings.backup.repo = val('#ghrepo').trim(); S.settings.backup.token = val('#ghtoken').trim(); save(); toast('Saved'); };
 handlers.ghnow = async () => { handlers.ghsave(); const ok = await autoBackup(true); if (ok) renderSettings(); };
 
@@ -1061,7 +1061,7 @@ async function autoBackup(force) {
 }
 
 /* ---------- Boot ---------- */
-const VERSION = '1.0.1';
+const VERSION = '1.0.2';
 load();
 route = location.hash.slice(1) || 'home';
 render();
