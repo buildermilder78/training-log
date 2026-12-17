@@ -946,20 +946,20 @@ handlers.measure = () => {
 function renderSettings() {
   const st = S.settings; const b = st.backup;
   let html = '<div class="row"><button class="iconbtn" data-a="home" aria-label="Back">' + icon('back') + '</button><h1 class="grow">Settings</h1></div>';
+  html += '<div class="card"><h2>Backup</h2><div class="small muted" style="line-height:1.45">Your data lives only on this phone. ' + (b.lastExport || b.lastAuto ? 'Last backup: ' + short((b.lastAuto && (!b.lastExport || b.lastAuto > b.lastExport)) ? b.lastAuto : b.lastExport) + '.' : 'No backup yet.') + '</div>' +
+    '<div class="stack"><div class="small soft">Remind me every</div><div class="seg">' + [7, 14].map(n => '<button data-a="bevery" data-n="' + n + '" aria-pressed="' + (b.every === n) + '">' + n + ' days</button>').join('') + '</div></div>' +
+    '<button class="btn big" data-a="export">Export backup file</button><div class="tiny muted">On iPhone choose "Save to Files", then Google Drive.</div>' +
+    '<label class="btn big quiet" style="cursor:pointer">Import backup file<input type="file" id="importfile" accept="application/json,.json" hidden></label>' +
+    '<details open><summary class="small soft" style="min-height:44px;display:flex;align-items:center">Automatic backup to a private GitHub repo</summary><div class="stack">' +
+    '<div class="tiny muted" style="line-height:1.45">When you open the app with internet and a backup is due, it saves a copy to your private repo by itself. Use a fine-grained token that can only write to that one repo.</div>' +
+    '<label class="field">Repo (owner/name)<input class="text" id="ghrepo" value="' + esc(b.repo) + '" placeholder="buildermilder78/training-log-data" autocapitalize="off" autocorrect="off"></label>' +
+    '<label class="field">Token<input class="text" id="ghtoken" type="password" value="' + esc(b.token) + '" placeholder="github_pat_…" autocapitalize="off" autocorrect="off"></label>' +
+    '<div class="row" style="gap:8px"><button class="btn quiet grow" data-a="ghsave">Save</button><button class="btn grow" data-a="ghnow">Back up now</button></div></div></details></div>';
   html += '<div class="card"><h2>Buttons on Today</h2><div class="small muted">Switch on what you do where you are right now. Everything else stays under More.</div>' +
     allKinds().map(k => '<div class="toggle-row"><span class="chip-icon" style="background:' + act(k).color + ';color:' + act(k).ink + '">' + icon(actIcon(k)) + '</span><span class="grow">' + esc(act(k).label) + '</span><button class="switch" role="switch" aria-checked="' + st.pinned.includes(k) + '" aria-label="' + esc(act(k).label) + ' on Today" data-a="pin" data-k="' + esc(k) + '"></button></div>').join('') + '</div>';
   html += '<div class="card"><h2>Runs per week</h2><div class="seg">' + [1, 2, 3].map(n => '<button data-a="rgoal" data-n="' + n + '" aria-pressed="' + (st.runGoal === n) + '">' + n + '</button>').join('') + '</div></div>';
   html += '<div class="card"><h2>Sleep</h2><div class="row"><label class="field grow">Bedtime<input class="text" type="time" id="setbed" value="' + esc(st.bed) + '"></label><label class="field grow">Wake up<input class="text" type="time" id="setwake" value="' + esc(st.wake) + '"></label></div></div>';
   html += '<div class="card"><h2>Gym cycle</h2><div class="small muted">' + st.cycle.map((c, i) => (i === st.cycleIndex % st.cycle.length ? '<b style="color:#F1F2F4">' + SPLIT_LABEL[c] + '</b>' : SPLIT_LABEL[c])).join(', ') + '</div><div class="seg">' + ['legs', 'push', 'pull', 'run'].map(c => '<button data-a="setnext" data-c="' + c + '">Next: ' + SPLIT_LABEL[c] + '</button>').join('') + '</div></div>';
-  html += '<div class="card"><h2>Backup</h2><div class="small muted" style="line-height:1.45">Your data lives only on this phone. ' + (b.lastExport || b.lastAuto ? 'Last backup: ' + short((b.lastAuto && (!b.lastExport || b.lastAuto > b.lastExport)) ? b.lastAuto : b.lastExport) + '.' : 'No backup yet.') + '</div>' +
-    '<div class="stack"><div class="small soft">Remind me every</div><div class="seg">' + [7, 14].map(n => '<button data-a="bevery" data-n="' + n + '" aria-pressed="' + (b.every === n) + '">' + n + ' days</button>').join('') + '</div></div>' +
-    '<button class="btn big" data-a="export">Export backup file</button><div class="tiny muted">On iPhone choose "Save to Files", then Google Drive.</div>' +
-    '<label class="btn big quiet" style="cursor:pointer">Import backup file<input type="file" id="importfile" accept="application/json,.json" hidden></label>' +
-    '<details' + (b.repo ? ' open' : '') + '><summary class="small soft" style="min-height:44px;display:flex;align-items:center">Automatic backup to a private GitHub repo</summary><div class="stack">' +
-    '<div class="tiny muted" style="line-height:1.45">When you open the app with internet and a backup is due, it saves a copy to your private repo by itself. Use a fine-grained token that can only write to that one repo.</div>' +
-    '<label class="field">Repo (owner/name)<input class="text" id="ghrepo" value="' + esc(b.repo) + '" placeholder="buildermilder78/training-log-data" autocapitalize="off" autocorrect="off"></label>' +
-    '<label class="field">Token<input class="text" id="ghtoken" type="password" value="' + esc(b.token) + '" placeholder="github_pat_…" autocapitalize="off" autocorrect="off"></label>' +
-    '<div class="row" style="gap:8px"><button class="btn quiet grow" data-a="ghsave">Save</button><button class="btn grow" data-a="ghnow">Back up now</button></div></div></details></div>';
   html += '<div class="tiny muted" style="text-align:center">Training Log, works offline. Version ' + VERSION + '</div>';
   view.innerHTML = html;
   ['setbed', 'setwake'].forEach(id => { document.getElementById(id).onchange = e => { st[id === 'setbed' ? 'bed' : 'wake'] = e.target.value; save(); }; });
@@ -1061,7 +1061,7 @@ async function autoBackup(force) {
 }
 
 /* ---------- Boot ---------- */
-const VERSION = '1.0.0';
+const VERSION = '1.0.1';
 load();
 route = location.hash.slice(1) || 'home';
 render();
