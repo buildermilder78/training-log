@@ -136,6 +136,42 @@ function load() {
   S.settings.yoga = Object.assign({}, d.settings.yoga, S.settings.yoga || {});
   S.abstain = Object.assign({}, d.abstain, S.abstain || {});
   ['entries', 'body', 'sleep'].forEach(k => { if (!Array.isArray(S[k])) S[k] = []; });
+  sanitize(S);
+}
+/* Clean stored or imported data so a damaged or hostile file cannot inject markup. */
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+function n0(v) { if (v === '' || v == null) return v === '' ? '' : null; const n = Number(v); return isFinite(n) ? n : null; }
+function str(v, max) { return v == null ? '' : String(v).slice(0, max || 200); }
+function sanitize(D) {
+  const okId = v => String(v || uid()).replace(/[^\w-]/g, '').slice(0, 40) || uid();
+  const okKind = v => String(v || '').replace(/[^\w-]/g, '').slice(0, 40);
+  D.entries = (D.entries || []).filter(e => e && DATE_RE.test(e.date)).map(e => {
+    const c = { id: okId(e.id), t: n0(e.t) || 0, type: okKind(e.type), date: e.date };
+    ['km', 'sec', 'min', 'day', 'dist'].forEach(k => { if (e[k] != null) c[k] = n0(e[k]); });
+    ['note', 'program', 'style'].forEach(k => { if (e[k] != null) c[k] = str(e[k]); });
+    if (e.slot) c.slot = e.slot === 'morning' ? 'morning' : 'evening';
+    if (e.split) c.split = ['legs', 'push', 'pull', 'core'].includes(e.split) ? e.split : 'push';
+    if (Array.isArray(e.exercises)) c.exercises = e.exercises.filter(x => x && EXMAP[x.id]).map(x => ({ id: x.id, sets: (x.sets || []).map(s => s.s != null ? { s: n0(s.s) || 0 } : { w: n0(s.w), r: n0(s.r) || 0 }) }));
+    return c;
+  });
+  D.body = (D.body || []).filter(b => b && DATE_RE.test(b.date)).map(b => ({ id: okId(b.id), t: n0(b.t) || 0, date: b.date, weight: n0(b.weight), waist: n0(b.waist), arm: n0(b.arm) }));
+  D.sleep = (D.sleep || []).filter(x => x && DATE_RE.test(x.date)).map(x => ({ id: okId(x.id), date: x.date, bed: /^\d{2}:\d{2}$/.test(x.bed) ? x.bed : '21:30', wake: /^\d{2}:\d{2}$/.test(x.wake) ? x.wake : '05:30', hours: n0(x.hours), energy: n0(x.energy) }));
+  if (D.abstain) {
+    ['smoke', 'alcohol', 'start'].forEach(k => { if (D.abstain[k] && !DATE_RE.test(D.abstain[k])) D.abstain[k] = null; });
+    D.abstain.slips = (D.abstain.slips || []).filter(x => x && DATE_RE.test(x.date)).map(x => ({ id: okId(x.id), what: x.what === 'smoke' ? 'smoke' : 'alcohol', date: x.date, note: str(x.note) }));
+  }
+  if (D.settings) {
+    const st = D.settings;
+    st.runGoal = Math.min(7, Math.max(1, n0(st.runGoal) || 1));
+    st.cycleIndex = Math.max(0, Math.floor(n0(st.cycleIndex) || 0));
+    if (st.yoga) { st.yoga.program = str(st.yoga.program, 80); st.yoga.length = Math.max(1, n0(st.yoga.length) || 30); st.yoga.day = Math.max(1, n0(st.yoga.day) || 1); }
+    if (st.backup) st.backup.every = n0(st.backup.every) === 7 ? 7 : 14;
+    ['bed', 'wake'].forEach(k => { if (!/^\d{2}:\d{2}$/.test(st[k] || '')) st[k] = k === 'bed' ? '21:30' : '05:30'; });
+    st.custom = (st.custom || []).map(c => ({ id: okKind(c.id), label: str(c.label, 40) })).filter(c => c.id);
+    st.pinned = (st.pinned || []).map(okKind).filter(Boolean);
+    st.milestones = (st.milestones || []).filter(m => m && /^\d{4}-\d{2}$/.test(m.month)).map(m => ({ month: m.month, label: str(m.label, 20) }));
+  }
+  return D;
 }
 function save() {
   try { localStorage.setItem(KEY, JSON.stringify(S)); }
@@ -939,7 +975,7 @@ function lineChart(pts, unit) {
 }
 handlers.psel = b => { progSel = b.dataset.k; renderProgress(); };
 handlers.weigh = () => {
-  openSheet('<h2>Weight</h2><label class="field">Kilograms<input class="text" id="bw" inputmode="decimal" autofocus placeholder="92.5"></label>' + dateField('bwd') + '<button class="btn big" data-a="bsave">Save</button>', a => {
+  openSheet('<h2>Weight</h2><label class="field">Kilograms<input class="text" id="bw" inputmode="decimal" autofocus placeholder="kg"></label>' + dateField('bwd') + '<button class="btn big" data-a="bsave">Save</button>', a => {
     if (a !== 'bsave') return; const w = num(val('#bw')); if (!w) return;
     S.body.push({ id: uid(), t: Date.now(), date: val('#bwd') || today(), weight: w }); save(); closeSheet(); render(); toast('Weight saved');
   });
@@ -1016,7 +1052,7 @@ function importFile(f) {
     try {
       const obj = JSON.parse(r.result);
       if (!obj || obj.app !== 'training-log' || !obj.data) throw new Error('format');
-      const res = merge(obj.data); save(); render();
+      const res = merge(sanitize(obj.data)); save(); render();
       toast('Imported: ' + res + ' new entries');
     } catch (e) { toast('This file is not a Training Log backup.'); }
   };
@@ -1071,7 +1107,7 @@ async function autoBackup(force) {
 }
 
 /* ---------- Boot ---------- */
-const VERSION = '1.0.4';
+const VERSION = '1.0.5';
 load();
 if (navigator.storage && navigator.storage.persist) { navigator.storage.persist().catch(() => {}); }
 route = location.hash.slice(1) || 'home';
