@@ -62,6 +62,7 @@ const EX = {
     ['push-4', 'Press Combo', 'Start at shoulder height, press up, lower in front, press up, back to the side.'],
     ['push-5', 'Lateral Raises', 'Raise your arms out to the side to shoulder height.'],
     ['push-6', 'Lateral-Front Combo', 'Raise to the side, bring forward, lower, raise again, open out diagonally.'],
+    ['push-10', 'Upright Row', 'Dumbbells in front of your thighs, pull up close to your body to chest height. Elbows lead, no higher than your shoulders.'],
     ['push-7', 'Close-Grip Press', 'Lying flat, dumbbells together, elbows close to your body.'],
     ['push-8', 'Skull Crushers', 'Lying down, bend only the elbows, dumbbells beside to just behind your head.'],
     ['push-9', 'Kickbacks', 'Bent forward, upper arms fixed, extend your forearms back.']
@@ -647,6 +648,16 @@ function draftEx(id) {
 function renderGym() {
   const D = S.draft;
   if (!D) { go('home'); return; }
+  const have = new Set(D.exercises.map(x => x.id));
+  const missing = (EX[D.split] || []).filter(e => !have.has(e[0]));
+  if (missing.length) {
+    missing.forEach(e => {
+      const pos = EX[D.split].findIndex(z => z[0] === e[0]);
+      const after = pos > 0 ? D.exercises.findIndex(x => x.id === EX[D.split][pos - 1][0]) : -1;
+      D.exercises.splice(after + 1, 0, draftEx(e[0]));
+    });
+    D.sel = null; save();
+  }
   if (!D.sel) {
     const oi = D.exercises.findIndex(x => x.open);
     if (oi >= 0) { const sj = D.exercises[oi].sets.findIndex(s => !s.done); if (sj >= 0) D.sel = [oi, sj]; }
@@ -1106,7 +1117,7 @@ async function autoBackup(force) {
 }
 
 /* ---------- Boot ---------- */
-const VERSION = '1.0.7';
+const VERSION = '1.0.8';
 load();
 if (navigator.storage && navigator.storage.persist) { navigator.storage.persist().catch(() => {}); }
 route = location.hash.slice(1) || 'home';
