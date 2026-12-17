@@ -1,0 +1,1073 @@
+/* Training Log — offline-first personal training tracker.
+   All data lives in this browser's localStorage. No server. */
+(function () {
+'use strict';
+
+/* ---------- Icons ---------- */
+const P = {
+  gym: '<path d="M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12"/>',
+  run: '<circle cx="14" cy="4.5" r="2"/><path d="M6 21l3.5-6 3 2.5V22M9.5 15l1.5-5.5 4 3h4M11 9.5L7.5 11 6 14"/>',
+  yoga: '<circle cx="12" cy="5" r="2"/><path d="M12 7v6M6 10l6 3 6-3M8 21l4-8 4 8"/>',
+  meditate: '<path d="M12 20c-4 0-8-2-9-6 3 0 6 1 9 4 3-3 6-4 9-4-1 4-5 6-9 6z"/><path d="M12 17.5c-1.6-1.8-2.5-4.3-2.5-7 1.3.9 2.5 2.2 2.5 3.5 0-1.3 1.2-2.6 2.5-3.5 0 2.7-.9 5.2-2.5 7z"/>',
+  surf: '<path d="M2 14c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2M2 19c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2"/>',
+  swim: '<circle cx="17" cy="6" r="2"/><path d="M3 12l5-3 4 2 3-2M2 17c2.5 0 2.5-1.5 5-1.5s2.5 1.5 5 1.5 2.5-1.5 5-1.5 2.5 1.5 5 1.5"/>',
+  hike: '<path d="M3 20l6-10 4 6 3-4 5 8z"/><path d="M9 10l1.5-3"/>',
+  dive: '<rect x="3" y="7" width="18" height="9" rx="4"/><path d="M12 9v5M7 16l-2 4M17 16l2 4"/>',
+  muaythai: '<path d="M7 11V7a4 4 0 0 1 8 0v1h1a3 3 0 0 1 3 3v3a6 6 0 0 1-6 6h-2a5 5 0 0 1-5-5v-1a2 2 0 0 1 2-2h5"/>',
+  padel: '<circle cx="10" cy="9" r="6"/><path d="M14 13l6 7"/><circle cx="19" cy="5" r="1.5"/>',
+  other: '<path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/>',
+  shield: '<path d="M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z"/><path d="M9 12l2 2 4-4"/>',
+  sleep: '<path d="M3 18h18M5 18v-6a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v6M7 10V7"/><path d="M15 4h4l-4 4h4"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  back: '<path d="M15 18l-6-6 6-6"/>',
+  check: '<path d="M5 12l5 5 9-10"/>',
+  up: '<path d="M12 19V5M6 11l6-6 6 6"/>',
+  trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+  home: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+  list: '<path d="M4 6h16M4 12h16M4 18h10"/>',
+  chart: '<path d="M4 19l5-6 4 3 7-9"/>'
+};
+function icon(name, extra) {
+  return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"' + (extra || '') + '>' + (P[name] || P.other) + '</svg>';
+}
+
+/* ---------- Activities ---------- */
+const ACT = {
+  gym:      { label: 'Gym',       color: '#4F8EF7', ink: '#0F131A', letter: 'G' },
+  run:      { label: 'Run',       color: '#F2994A', ink: '#0F131A', letter: 'R' },
+  yoga:     { label: 'Yoga',      color: '#B3261E', ink: '#FFFFFF', letter: 'Y', text: '#FF8A80' },
+  meditate: { label: 'Meditate',  color: '#F2D45C', ink: '#0F131A', letter: 'M', dim: '#7A6B2E' },
+  surf:     { label: 'Surf',      color: '#7FD8F5', ink: '#0F131A', letter: 'S' },
+  swim:     { label: 'Swim',      color: '#3A3F48', ink: '#F1F2F4', letter: 'W', dist: 'm' },
+  hike:     { label: 'Hike',      color: '#3A3F48', ink: '#F1F2F4', letter: 'H', dist: 'km' },
+  dive:     { label: 'Dive',      color: '#3A3F48', ink: '#F1F2F4', letter: 'D' },
+  muaythai: { label: 'Muay Thai', color: '#3A3F48', ink: '#F1F2F4', letter: 'T' },
+  padel:    { label: 'Padel',     color: '#3A3F48', ink: '#F1F2F4', letter: 'P' }
+};
+function act(kind) {
+  if (ACT[kind]) return ACT[kind];
+  const c = (S.settings.custom || []).find(x => x.id === kind);
+  return { label: c ? c.label : kind, color: '#3A3F48', ink: '#F1F2F4', letter: c ? c.label[0].toUpperCase() : '?', custom: true };
+}
+function actIcon(kind) { return P[kind] ? kind : 'other'; }
+function allKinds() { return Object.keys(ACT).concat((S.settings.custom || []).map(c => c.id)); }
+
+/* ---------- Exercises ---------- */
+const EX = {
+  push: [
+    ['push-1', 'Incline Press', 'Press both dumbbells up on the incline bench.'],
+    ['push-2', 'Flat Press', 'Same as the incline press, lying flat.'],
+    ['push-3', 'Flyes', 'Arms slightly bent, open wide, then bring them together over your chest.'],
+    ['push-4', 'Press Combo', 'Start at shoulder height, press up, lower in front, press up, back to the side.'],
+    ['push-5', 'Lateral Raises', 'Raise your arms out to the side to shoulder height.'],
+    ['push-6', 'Lateral-Front Combo', 'Raise to the side, bring forward, lower, raise again, open out diagonally.'],
+    ['push-7', 'Close-Grip Press', 'Lying flat, dumbbells together, elbows close to your body.'],
+    ['push-8', 'Skull Crushers', 'Lying down, bend only the elbows, dumbbells beside to just behind your head.'],
+    ['push-9', 'Kickbacks', 'Bent forward, upper arms fixed, extend your forearms back.']
+  ],
+  pull: [
+    ['pull-1', 'Romanian Deadlift', 'Hips back, back straight, dumbbells close to your legs.'],
+    ['pull-2', 'One-Arm Row', 'Support yourself, pull the dumbbell towards your hip. Each side.'],
+    ['pull-3', 'Two-Arm Row', 'Bent forward, elbows close, pull back.'],
+    ['pull-4', 'Wide Row', 'Pull with your elbows further out.'],
+    ['pull-5', 'Pullover', 'Lying down, lower one dumbbell behind your head and back over your chest.'],
+    ['pull-6', 'Reverse Flyes', 'Bent forward, open almost straight arms to the side.'],
+    ['pull-7', 'Arm Openers', 'Slightly bent forward, move your arms out from your thighs.'],
+    ['pull-8', 'Curls', 'Elbows at your sides, palms up.'],
+    ['pull-9', 'Hammer Curls', 'Elbows at your sides, palms facing each other.'],
+    ['pull-10', 'Outward Curls', 'Elbows at your sides, forearms turned out.']
+  ],
+  legs: [
+    ['legs-1', 'Squats', 'Feet shoulder-width, back straight, as deep as you can go cleanly.', 4],
+    ['legs-2', 'Bulgarian Split Squats', 'Back foot on the bench, bend the front knee. Each side.', 4],
+    ['legs-3', 'Leg Curl', 'Bend your legs against the pad (back of the thighs).'],
+    ['legs-4', 'Leg Extension', 'Straighten your legs (front of the thighs).'],
+    ['legs-5', 'Calf Raises', 'Stand on an edge, lower your heels, press up.']
+  ],
+  core: [
+    ['core-1', 'Abs', 'Any ab exercise you feel like today.'],
+    ['core-2', 'Plank', 'Straight body, steady tension.', 3, 'time']
+  ]
+};
+const SPLIT_LABEL = { legs: 'Legs', push: 'Push', pull: 'Pull', run: 'Run', core: 'Core' };
+const EXMAP = {};
+Object.keys(EX).forEach(split => EX[split].forEach(e => {
+  EXMAP[e[0]] = { id: e[0], name: e[1], cue: e[2], sets: e[3] || 3, mode: e[4] || 'reps', split };
+}));
+
+/* ---------- State ---------- */
+const KEY = 'trainingLog.v1';
+function defaults() {
+  return {
+    version: 1,
+    created: today(),
+    settings: {
+      pinned: ['gym', 'run', 'yoga', 'meditate', 'surf'],
+      runGoal: 1,
+      cycle: ['legs', 'push', 'pull', 'run', 'push', 'pull'],
+      cycleIndex: 0,
+      yoga: { program: 'Yoga with Adriene: Move', length: 30, day: 1 },
+      bed: '21:30', wake: '05:30',
+      milestones: [
+        { month: '2027-02', label: 'Diving' },
+        { month: '2027-07', label: 'Muay Thai' },
+        { month: '2027-08', label: 'Yoga TT' }
+      ],
+      backup: { every: 14, lastExport: null, lastAuto: null, repo: '', token: '' },
+      custom: []
+    },
+    abstain: { smoke: null, alcohol: null, start: null, slips: [] },
+    entries: [],
+    body: [],
+    sleep: [],
+    draft: null
+  };
+}
+let S;
+function load() {
+  try {
+    const raw = localStorage.getItem(KEY);
+    S = raw ? JSON.parse(raw) : defaults();
+  } catch (e) { S = defaults(); }
+  const d = defaults();
+  S.settings = Object.assign({}, d.settings, S.settings || {});
+  S.settings.backup = Object.assign({}, d.settings.backup, S.settings.backup || {});
+  S.settings.yoga = Object.assign({}, d.settings.yoga, S.settings.yoga || {});
+  S.abstain = Object.assign({}, d.abstain, S.abstain || {});
+  ['entries', 'body', 'sleep'].forEach(k => { if (!Array.isArray(S[k])) S[k] = []; });
+}
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(S)); }
+  catch (e) { toast('Could not save on this phone. Export a backup now.'); }
+}
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+
+/* ---------- Dates ---------- */
+function pad(n) { return (n < 10 ? '0' : '') + n; }
+function iso(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+function today() { return iso(new Date()); }
+function parse(s) { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); }
+function addDays(s, n) { const d = parse(s); d.setDate(d.getDate() + n); return iso(d); }
+function diff(a, b) { return Math.round((parse(a) - parse(b)) / 86400000); }
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const WD = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+function short(s) { const d = parse(s); return d.getDate() + ' ' + MON[d.getMonth()]; }
+function long(s) { const d = parse(s); return WD[d.getDay()] + ', ' + d.getDate() + ' ' + ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][d.getMonth()]; }
+function rel(s) {
+  const n = diff(today(), s);
+  if (n === 0) return 'today';
+  if (n === 1) return 'yesterday';
+  if (n < 7) return n + ' days ago';
+  return short(s);
+}
+function mondayOf(s) { const d = parse(s); const wd = (d.getDay() + 6) % 7; return addDays(s, -wd); }
+function mmss(sec) { sec = Math.round(sec); return Math.floor(sec / 60) + ':' + pad(sec % 60); }
+function parseTime(str) {
+  str = String(str || '').trim();
+  if (!str) return 0;
+  if (str.includes(':')) { const [m, s] = str.split(':'); return (Number(m) || 0) * 60 + (Number(s) || 0); }
+  return Math.round(Number(str.replace(',', '.')) * 60) || 0;
+}
+function num(v) { const n = Number(String(v).replace(',', '.')); return isFinite(n) ? n : 0; }
+function hoursBetween(bed, wake) {
+  const [bh, bm] = bed.split(':').map(Number); const [wh, wm] = wake.split(':').map(Number);
+  let m = (wh * 60 + wm) - (bh * 60 + bm); if (m <= 0) m += 1440; return m / 60;
+}
+function fmtH(h) { const whole = Math.floor(h); const m = Math.round((h - whole) * 60); return whole + (m ? ' h ' + m : ' hours'); }
+
+/* ---------- Escaping ---------- */
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+
+/* ---------- Derived data ---------- */
+function entriesOn(date) { return S.entries.filter(e => e.date === date); }
+function didOn(kind, date) { return S.entries.some(e => e.date === date && e.type === kind); }
+function daysWith(kind) {
+  const set = new Set();
+  S.entries.forEach(e => { if (kind === 'all' || e.type === kind) set.add(e.date); });
+  return set;
+}
+function streak(kind) {
+  const days = daysWith(kind);
+  let d = today();
+  if (!days.has(d)) d = addDays(d, -1);
+  let n = 0;
+  while (days.has(d)) { n++; d = addDays(d, -1); }
+  return n;
+}
+function firstDate(kind) {
+  let min = null;
+  S.entries.forEach(e => { if ((kind === 'all' || e.type === kind) && (!min || e.date < min)) min = e.date; });
+  return min;
+}
+function last(kind) {
+  let best = null;
+  S.entries.forEach(e => { if (e.type === kind && (!best || e.date > best.date || (e.date === best.date && (e.t || 0) > (best.t || 0)))) best = e; });
+  return best;
+}
+function medSlots(date) {
+  const s = { morning: false, evening: false };
+  S.entries.forEach(e => { if (e.type === 'meditate' && e.date === date) s[e.slot || 'evening'] = true; });
+  return s;
+}
+function abstainDays(which) { const since = S.abstain[which]; return since ? Math.max(0, diff(today(), since)) : null; }
+
+function lastSetsFor(exId) {
+  const gyms = S.entries.filter(e => e.type === 'gym' && (e.exercises || []).some(x => x.id === exId))
+    .sort((a, b) => (a.date + (a.t || 0)) < (b.date + (b.t || 0)) ? 1 : -1);
+  if (!gyms.length) return null;
+  return gyms[0].exercises.find(x => x.id === exId).sets;
+}
+function suggestion(exId) {
+  const ex = EXMAP[exId];
+  const prev = lastSetsFor(exId);
+  if (!prev || !prev.length) {
+    const sets = [];
+    for (let i = 0; i < ex.sets; i++) sets.push(ex.mode === 'time' ? { s: 60 } : { w: '', r: 8 });
+    return { sets, first: true, up: false };
+  }
+  if (ex.mode === 'time') return { sets: prev.map(p => ({ s: p.s })), first: false, up: false };
+  const ready = prev.every(p => (p.r || 0) >= 12);
+  if (ready) {
+    const w = Math.max.apply(null, prev.map(p => num(p.w))) + 2.5;
+    return { sets: prev.map(() => ({ w: w, r: 8 })), first: false, up: true, prev };
+  }
+  return { sets: prev.map(p => ({ w: p.w, r: p.r })), first: false, up: false, prev };
+}
+function describeSets(sets, mode) {
+  if (!sets || !sets.length) return '';
+  if (mode === 'time') return sets.length + ' × ' + sets[0].s + ' s';
+  const w = sets[0].w, r = sets[0].r;
+  const same = sets.every(s => String(s.w) === String(w) && s.r === r);
+  if (same) return sets.length + ' × ' + r + (w !== '' && w != null ? ' at ' + w + ' kg' : '');
+  return sets.map(s => (s.w !== '' ? s.w + '×' : '') + s.r).join(', ') + (sets[0].w !== '' ? ' kg' : '');
+}
+
+/* ---------- UI helpers ---------- */
+const view = document.getElementById('view');
+const sheet = document.getElementById('sheet');
+const backdrop = document.getElementById('sheet-backdrop');
+let toastTimer;
+function toast(msg, actionLabel, action) {
+  const t = document.getElementById('toast');
+  t.innerHTML = '<span>' + esc(msg) + '</span>' + (actionLabel ? '<button type="button">' + esc(actionLabel) + '</button>' : '');
+  t.hidden = false;
+  if (actionLabel) t.querySelector('button').onclick = () => { t.hidden = true; action(); };
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.hidden = true; }, actionLabel ? 6000 : 2600);
+}
+let sheetHandler = null;
+function openSheet(html, handler) {
+  sheet.innerHTML = '<div class="grab"></div>' + html;
+  sheet.hidden = false; backdrop.hidden = false;
+  sheetHandler = handler || null;
+  const first = sheet.querySelector('[autofocus]');
+  if (first) setTimeout(() => first.focus(), 50);
+}
+function closeSheet() { sheet.hidden = true; backdrop.hidden = true; sheet.innerHTML = ''; sheetHandler = null; }
+backdrop.addEventListener('click', closeSheet);
+sheet.addEventListener('click', e => {
+  const b = e.target.closest('[data-a]');
+  if (!b || !sheetHandler) return;
+  sheetHandler(b.dataset.a, b, e);
+});
+function val(sel) { const el = sheet.querySelector(sel) || view.querySelector(sel); return el ? el.value : ''; }
+function dateField(id, value) {
+  return '<label class="field">Date<input class="text" type="date" id="' + id + '" value="' + (value || today()) + '" max="' + today() + '"></label>';
+}
+
+/* ---------- Router ---------- */
+let route = 'home';
+function go(r) { route = r; location.hash = r; render(); window.scrollTo(0, 0); }
+window.addEventListener('hashchange', () => { const r = location.hash.slice(1) || 'home'; if (r !== route) { route = r; render(); } });
+
+const tabs = document.getElementById('tabs');
+tabs.querySelector('[data-tab="home"]').insertAdjacentHTML('afterbegin', icon('home'));
+tabs.querySelector('[data-tab="history"]').insertAdjacentHTML('afterbegin', icon('list'));
+tabs.querySelector('[data-tab="progress"]').insertAdjacentHTML('afterbegin', icon('chart'));
+tabs.addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) go(b.dataset.tab); });
+
+function render() {
+  const full = ['gym', 'run', 'settings'].includes(route);
+  document.body.classList.toggle('no-tabs', full);
+  tabs.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-current', b.dataset.tab === route ? 'page' : 'false'));
+  if (route === 'gym') return renderGym();
+  if (route === 'run') return renderRun();
+  if (route === 'history') return renderHistory();
+  if (route === 'progress') return renderProgress();
+  if (route === 'settings') return renderSettings();
+  route = 'home';
+  renderHome();
+}
+
+view.addEventListener('click', e => {
+  const b = e.target.closest('[data-a]');
+  if (!b) return;
+  const a = b.dataset.a;
+  if (handlers[a]) handlers[a](b, e);
+});
+const handlers = {};
+
+/* ---------- Home ---------- */
+function renderHome() {
+  const t = today();
+  const yS = streak('yoga'), mS = streak('meditate');
+  const slots = medSlots(t);
+  const openCount = (slots.morning ? 0 : 1) + (slots.evening ? 0 : 1);
+  const smoke = abstainDays('smoke'), alc = abstainDays('alcohol');
+  const y = S.settings.yoga;
+  const next = S.settings.cycle[S.settings.cycleIndex % S.settings.cycle.length];
+  const after = [1, 2, 3].map(i => SPLIT_LABEL[S.settings.cycle[(S.settings.cycleIndex + i) % S.settings.cycle.length]]);
+  const slept = S.sleep.some(s => s.date === t);
+  const due = backupDue();
+
+  let html = '';
+  html += '<div class="between" style="align-items:flex-start"><div class="stack" style="gap:4px"><div class="small muted">' + esc(long(t)) + '</div><h1>Today</h1></div>' +
+    '<button class="iconbtn" data-a="settings" aria-label="Settings">' + icon('gear') + '</button></div>';
+  html += '<div class="row" style="gap:8px;flex-wrap:wrap">' + S.settings.milestones.filter(m => m.month >= t.slice(0, 7)).slice(-2).map(m => '<span class="pill">' + esc(m.label) + ' in ' + ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][Number(m.month.slice(5)) - 1] + '</span>').join('') + '</div>';
+
+  if (due) {
+    html += '<div class="banner"><span class="grow">' + esc(due) + '</span><button class="btn orange" data-a="export" style="min-height:40px">Back up</button></div>';
+  }
+
+  html += '<div class="counters">' +
+    '<button class="counter" data-a="yoga"><span class="lbl" style="color:' + ACT.yoga.text + '">' + icon('yoga') + 'Yoga</span><span class="num">' + yS + '<small> ' + (yS === 1 ? 'day' : 'days') + '</small></span><span class="tiny muted">' + (didOn('yoga', t) ? 'Done today' : esc(shortProgram(y)) + ' ' + y.day + '/' + y.length) + '</span></button>' +
+    '<button class="counter' + (openCount ? ' open' : '') + '" data-a="meditate"><span class="lbl" style="color:#F2D45C">' + icon('meditate') + 'Meditate</span><span class="num">' + mS + '<small> ' + (mS === 1 ? 'day' : 'days') + '</small></span><span class="tiny" style="color:' + (openCount ? '#F2D45C' : '#A3A9B4') + '">' + (openCount === 2 ? '2 open today' : openCount === 1 ? (slots.morning ? 'Evening open' : 'Morning open') : 'Both done') + '</span></button>' +
+    '<button class="counter" data-a="abstain"><span class="lbl">' + icon('shield') + '0,0</span>' +
+      (smoke == null && alc == null ? '<span class="tiny muted" style="margin-top:4px">Tap to set your start dates</span>' :
+      '<span class="stack" style="gap:1px;margin-top:2px"><span class="duo">' + (smoke == null ? '–' : smoke) + '<small> smoke-free</small></span><span class="duo">' + (alc == null ? '–' : alc) + '<small> alcohol-free</small></span></span>') +
+    '</button></div>';
+
+  if (!slept) {
+    const h = hoursBetween(S.settings.bed, S.settings.wake);
+    html += '<div class="card" style="flex-direction:row;align-items:center;padding:8px 8px 8px 12px;gap:10px"><span class="chip-icon" style="background:#262A31">' + icon('sleep') + '</span>' +
+      '<div class="grow"><div style="font-size:14px;font-weight:600">Sleep</div><div class="tiny muted">' + esc(S.settings.bed) + ' to ' + esc(S.settings.wake.replace(/^0/, '')) + ', ' + fmtH(h) + '</div></div>' +
+      '<button class="btn quiet" data-a="sleep-edit" style="padding:0 12px">Edit</button><button class="btn ghost" data-a="sleep-ok" style="padding:0 12px">Confirm</button></div>';
+  }
+
+  html += '<div class="next"><div class="grow"><div class="small" style="color:#9DB8FF;font-weight:600">Next up</div><div class="title">' + SPLIT_LABEL[next] + '</div><div class="small muted">Then ' + after.join(', ') + '</div></div>' +
+    '<button class="btn" data-a="start-next" style="min-height:48px;padding:0 20px;font-size:15px">Start</button></div>';
+
+  html += '<div class="stack"><div class="between"><h2 class="soft" style="font-size:13px">Log</h2><button class="tiny" data-a="settings" style="color:#8D939E;min-height:32px">Edit buttons</button></div><div class="logs">';
+  S.settings.pinned.forEach(k => { html += logButton(k, t, slots); });
+  html += '<button class="logbtn more" data-a="more"><span class="chip-icon" style="background:#262A31">' + icon('plus') + '</span><span class="grow"><span class="name">More</span><span class="sub">Swim, hike, dive…</span></span></button>';
+  html += '</div></div>';
+
+  html += weekCard(t);
+  view.innerHTML = html;
+}
+function shortProgram(y) { const p = y.program || 'Program'; const parts = p.split(':'); return (parts[1] || parts[0]).trim().slice(0, 14); }
+function logButton(k, t, slots) {
+  const a = act(k);
+  let sub = '';
+  const l = last(k);
+  if (k === 'gym') sub = l ? SPLIT_LABEL[l.split] + ', ' + rel(l.date) : 'Not logged yet';
+  else if (k === 'run') {
+    const wk = runsThisWeek();
+    sub = l ? (l.km ? l.km + ' km ' : '') + rel(l.date) : 'Not logged yet';
+    if (l && wk.count >= S.settings.runGoal && diff(t, l.date) > 0) sub = 'Goal done this week';
+    if (l && diff(t, l.date) >= 7) sub = 'Last run ' + diff(t, l.date) + ' days ago';
+  }
+  else if (k === 'yoga') sub = didOn('yoga', t) ? 'Day ' + Math.max(1, S.settings.yoga.day - 1) + ' done' : 'Day ' + S.settings.yoga.day + ' next';
+  else if (k === 'meditate') sub = slots.morning && slots.evening ? 'Both done today' : slots.morning ? 'Evening open' : slots.evening ? 'Morning open' : 'AM and PM open';
+  else sub = l ? (l.min ? l.min + ' min ' : '') + rel(l.date) : 'Not logged yet';
+  const open = k === 'meditate' && !(slots.morning && slots.evening);
+  const late = k === 'run' && l && diff(t, l.date) >= 7;
+  return '<button class="logbtn' + (open ? ' open' : '') + '" data-a="log" data-k="' + esc(k) + '"' + (late ? ' style="box-shadow: inset 0 0 0 1.5px #F2994A"' : '') + '><span class="chip-icon" style="background:' + a.color + ';color:' + a.ink + '">' + icon(actIcon(k)) + '</span><span class="grow"><span class="name">' + esc(a.label) + '</span><span class="sub"' + (late ? ' style="color:#F7B77A"' : '') + '>' + esc(sub) + '</span></span></button>';
+}
+function runsThisWeek() {
+  const mon = mondayOf(today());
+  const runs = S.entries.filter(e => e.type === 'run' && e.date >= mon);
+  return { count: runs.length, km: runs.reduce((s, r) => s + (r.km || 0), 0) };
+}
+function weekCard(t) {
+  const mon = mondayOf(t);
+  const names = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const used = new Set();
+  let cols = '';
+  for (let i = 0; i < 7; i++) {
+    const d = addDays(mon, i);
+    const kinds = [];
+    entriesOn(d).forEach(e => { if (!kinds.includes(e.type)) kinds.push(e.type); });
+    kinds.forEach(k => used.add(k));
+    cols += '<div class="day' + (d === t ? ' today' : '') + '"><span>' + names[i] + '</span><span class="chips">' +
+      kinds.slice(0, 4).map(k => { const a = act(k); return '<span class="letter" style="background:' + a.color + ';color:' + a.ink + '">' + esc(a.letter) + '</span>'; }).join('') + '</span></div>';
+  }
+  const legend = Array.from(used).map(k => '<span>' + esc(act(k).letter) + ' ' + esc(act(k).label) + '</span>').join('');
+  return '<div class="card" style="padding:10px;gap:6px"><h2 class="soft" style="font-size:13px;padding:0 4px">This week</h2><div class="week">' + cols + '</div>' + (legend ? '<div class="legend">' + legend + '</div>' : '') + '</div>';
+}
+
+handlers.settings = () => go('settings');
+handlers['start-next'] = () => {
+  const next = S.settings.cycle[S.settings.cycleIndex % S.settings.cycle.length];
+  if (next === 'run') go('run'); else startGym(next);
+};
+handlers.log = b => {
+  const k = b.dataset.k;
+  if (k === 'gym') { if (S.draft) go('gym'); else openGymPicker(); }
+  else if (k === 'run') go('run');
+  else if (k === 'yoga') openYoga();
+  else if (k === 'meditate') openMeditate();
+  else openActivity(k);
+};
+handlers.yoga = () => openYoga();
+handlers.meditate = () => openMeditate();
+handlers.abstain = () => openAbstain();
+handlers.more = () => openMore();
+handlers['sleep-ok'] = () => { addSleep(today(), S.settings.bed, S.settings.wake, null); toast('Sleep logged'); render(); };
+handlers['sleep-edit'] = () => openSleep();
+handlers.export = () => exportBackup();
+
+/* ---------- Sheets: yoga ---------- */
+function openYoga() {
+  const y = S.settings.yoga;
+  const doneToday = S.entries.filter(e => e.type === 'yoga' && e.date === today());
+  const finished = y.day > y.length;
+  let html = '<h2>Yoga</h2>';
+  if (finished) {
+    html += '<div class="soft">You finished ' + esc(y.program) + '. What\'s next?</div>' + programFields('', 30) +
+      '<button class="btn big" data-a="newprog">Start new program</button>';
+  } else {
+    html += '<div class="card" style="background:#262A31"><div class="small muted">' + esc(y.program) + '</div><div class="cond" style="font-size:34px;line-height:1">Day ' + y.day + '<span class="muted" style="font-size:16px;font-weight:500"> of ' + y.length + '</span></div></div>' +
+      (doneToday.length ? '<div class="small" style="color:#FF8A80">Already done today: day ' + esc(doneToday.map(e => e.day || '–').join(', ')) + '</div>' : '') +
+      '<div class="stack"><div class="small soft">Style (optional)</div><div class="seg" id="ystyle"><button data-a="style" aria-pressed="false">Vinyasa</button><button data-a="style" aria-pressed="false">Hatha</button><button data-a="style" aria-pressed="false">Other</button></div></div>' +
+      '<label class="field">Minutes (optional)<input class="text" id="ymin" inputmode="numeric" placeholder="e.g. 25"></label>' +
+      dateField('ydate') +
+      '<button class="btn big" data-a="logyoga" style="background:#B3261E;color:#fff">Log day ' + y.day + '</button>' +
+      '<details><summary class="small muted" style="min-height:40px;display:flex;align-items:center">Change program</summary>' + programFields(y.program, y.length, y.day) + '<button class="btn quiet" data-a="saveprog" style="width:100%;margin-top:8px">Save program</button></details>';
+  }
+  openSheet(html, (a, b) => {
+    if (a === 'style') { sheet.querySelectorAll('#ystyle button').forEach(x => x.setAttribute('aria-pressed', x === b && b.getAttribute('aria-pressed') !== 'true' ? 'true' : 'false')); }
+    if (a === 'logyoga') {
+      const st = sheet.querySelector('#ystyle [aria-pressed="true"]');
+      const e = { id: uid(), t: Date.now(), type: 'yoga', date: val('#ydate') || today(), program: y.program, day: y.day, min: num(val('#ymin')) || null, style: st ? st.textContent : null };
+      S.entries.push(e); y.day += 1; save(); closeSheet(); render();
+      toast('Yoga day ' + e.day + ' logged', 'Undo', () => { S.entries = S.entries.filter(x => x.id !== e.id); y.day -= 1; save(); render(); });
+      if (y.day > y.length) setTimeout(openYoga, 400);
+    }
+    if (a === 'saveprog' || a === 'newprog') {
+      y.program = val('#pname') || y.program; y.length = Math.max(1, num(val('#plen')) || 30); y.day = a === 'newprog' ? 1 : Math.max(1, num(val('#pday')) || 1);
+      save(); closeSheet(); render(); toast('Program saved');
+    }
+  });
+}
+function programFields(name, len, day) {
+  return '<div class="stack" style="margin-top:8px"><label class="field">Program name<input class="text" id="pname" value="' + esc(name) + '" placeholder="e.g. Yoga with Adriene: Center"></label>' +
+    '<div class="row"><label class="field grow">Days<input class="text" id="plen" inputmode="numeric" value="' + esc(len) + '"></label>' +
+    (day ? '<label class="field grow">Current day<input class="text" id="pday" inputmode="numeric" value="' + esc(day) + '"></label>' : '') + '</div></div>';
+}
+
+/* ---------- Sheets: meditate ---------- */
+function openMeditate() {
+  const t = today();
+  const s = medSlots(t);
+  const slotBtn = (slot, label) => s[slot]
+    ? '<button class="btn big quiet" data-a="m-undo" data-slot="' + slot + '">' + icon('check', ' style="width:18px;height:18px"') + label + ' done</button>'
+    : '<button class="btn big" data-a="m-log" data-slot="' + slot + '" style="background:#F2D45C;color:#0F131A">Log ' + label.toLowerCase() + '</button>';
+  const html = '<h2>Meditate</h2><div class="small muted">One tap logs a session.</div>' +
+    slotBtn('morning', 'Morning') + slotBtn('evening', 'Evening') +
+    '<label class="field">Minutes<input class="text" id="mmin" inputmode="numeric" value="10"></label>';
+  openSheet(html, (a, b) => {
+    const slot = b.dataset.slot;
+    if (a === 'm-log') {
+      const e = { id: uid(), t: Date.now(), type: 'meditate', date: t, slot, min: num(val('#mmin')) || 10 };
+      S.entries.push(e); save(); closeSheet(); render(); toast((slot === 'morning' ? 'Morning' : 'Evening') + ' meditation logged');
+    }
+    if (a === 'm-undo') {
+      const idx = S.entries.findIndex(e => e.type === 'meditate' && e.date === t && (e.slot || 'evening') === slot);
+      if (idx >= 0) { S.entries.splice(idx, 1); save(); }
+      closeSheet(); render(); toast('Session removed');
+    }
+  });
+}
+
+/* ---------- Sheets: generic activity ---------- */
+function openActivity(kind) {
+  const a = act(kind);
+  const l = last(kind);
+  const dist = a.dist;
+  const html = '<div class="row"><span class="chip-icon" style="background:' + a.color + ';color:' + a.ink + '">' + icon(actIcon(kind)) + '</span><h2>' + esc(a.label) + '</h2></div>' +
+    '<div class="row"><label class="field grow">Minutes<input class="text" id="amin" inputmode="numeric" value="' + (l && l.min ? l.min : '') + '" placeholder="60" autofocus></label>' +
+    (dist ? '<label class="field grow">Distance (' + dist + ')<input class="text" id="adist" inputmode="decimal" placeholder="optional"></label>' : '') + '</div>' +
+    (kind === 'swim' ? '<div class="seg" id="astyle"><button data-a="st" aria-pressed="false">Freestyle</button><button data-a="st" aria-pressed="false">Breast</button><button data-a="st" aria-pressed="false">Mix</button><button data-a="st" aria-pressed="false">Open water</button></div>' : '') +
+    '<label class="field">Note<input class="text" id="anote" placeholder="How was it?"></label>' + dateField('adate') +
+    '<button class="btn big" data-a="save-act">Save</button>';
+  openSheet(html, (x, b) => {
+    if (x === 'st') sheet.querySelectorAll('#astyle button').forEach(y => y.setAttribute('aria-pressed', y === b ? 'true' : 'false'));
+    if (x === 'save-act') {
+      const st = sheet.querySelector('#astyle [aria-pressed="true"]');
+      const e = { id: uid(), t: Date.now(), type: kind, date: val('#adate') || today(), min: num(val('#amin')) || null, note: val('#anote') || '' };
+      if (dist && val('#adist')) e.dist = num(val('#adist'));
+      if (st) e.style = st.textContent;
+      S.entries.push(e); save(); closeSheet(); render();
+      toast(a.label + ' logged', 'Undo', () => { S.entries = S.entries.filter(z => z.id !== e.id); save(); render(); });
+    }
+  });
+}
+function openMore() {
+  const kinds = allKinds().filter(k => !S.settings.pinned.includes(k));
+  const html = '<h2>Log something else</h2><div class="logs">' +
+    kinds.map(k => { const a = act(k); return '<button class="logbtn" data-a="pick" data-k="' + esc(k) + '"><span class="chip-icon" style="background:' + a.color + ';color:' + a.ink + '">' + icon(actIcon(k)) + '</span><span class="name">' + esc(a.label) + '</span></button>'; }).join('') +
+    '</div><div class="row"><input class="text grow" id="newact" placeholder="New activity, e.g. Freediving"><button class="btn" data-a="addact">Add</button></div>';
+  openSheet(html, (a, b) => {
+    if (a === 'pick') { const k = b.dataset.k; closeSheet(); k === 'gym' ? openGymPicker() : k === 'run' ? go('run') : k === 'yoga' ? openYoga() : k === 'meditate' ? openMeditate() : openActivity(k); }
+    if (a === 'addact') {
+      const name = val('#newact').trim(); if (!name) return;
+      const id = 'c-' + uid();
+      S.settings.custom.push({ id, label: name }); save(); closeSheet(); openActivity(id);
+    }
+  });
+}
+
+/* ---------- Sheets: sleep ---------- */
+function addSleep(date, bed, wake, energy) {
+  S.sleep = S.sleep.filter(s => s.date !== date);
+  S.sleep.push({ id: uid(), date, bed, wake, hours: Math.round(hoursBetween(bed, wake) * 10) / 10, energy });
+  save();
+}
+function openSleep() {
+  const html = '<h2>Last night</h2><div class="row"><label class="field grow">Bed<input class="text" type="time" id="sbed" value="' + esc(S.settings.bed) + '"></label><label class="field grow">Up<input class="text" type="time" id="swake" value="' + esc(S.settings.wake) + '"></label></div>' +
+    '<div class="stack"><div class="small soft">Energy this morning</div><div class="seg" id="senergy">' + [1, 2, 3, 4, 5].map(n => '<button data-a="en" aria-pressed="false">' + n + '</button>').join('') + '</div><div class="tiny muted">1 is drained, 5 is full of energy.</div></div>' +
+    '<button class="btn big" data-a="ssave">Save</button>';
+  openSheet(html, (a, b) => {
+    if (a === 'en') sheet.querySelectorAll('#senergy button').forEach(x => x.setAttribute('aria-pressed', x === b ? 'true' : 'false'));
+    if (a === 'ssave') {
+      const en = sheet.querySelector('#senergy [aria-pressed="true"]');
+      addSleep(today(), val('#sbed') || S.settings.bed, val('#swake') || S.settings.wake, en ? Number(en.textContent) : null);
+      closeSheet(); render(); toast('Sleep logged');
+    }
+  });
+}
+
+/* ---------- Sheets: 0,0 ---------- */
+function openAbstain() {
+  const A = S.abstain;
+  const line = (which, label) => {
+    const d = abstainDays(which);
+    if (d == null) return '<label class="field">' + label + ': last time it happened<input class="text" type="date" id="since-' + which + '" max="' + today() + '"></label>';
+    const start = A.start || A[which];
+    const total = Math.max(0, diff(today(), start));
+    const slipDays = new Set(A.slips.filter(s => s.what === which).map(s => s.date)).size;
+    return '<div class="card" style="background:#262A31;gap:4px"><div class="between"><span class="cond" style="font-size:30px">' + d + ' <span style="font-size:14px;font-weight:500;font-stretch:100%" class="muted">days ' + label.toLowerCase() + '</span></span></div>' +
+      '<div class="tiny muted">Since ' + short(A[which]) + '. Clean on ' + (total - slipDays) + ' of ' + total + ' days since ' + short(start) + '.</div>' +
+      '<button class="btn danger" data-a="slip" data-w="' + which + '" style="margin-top:6px">' + (which === 'smoke' ? 'I smoked' : 'I had a drink') + '</button></div>';
+  };
+  const needSetup = A.smoke == null || A.alcohol == null;
+  const html = '<h2>0,0</h2><div class="small muted">These count up on their own. Only tap if something happened.</div>' +
+    line('smoke', 'Smoke-free') + line('alcohol', 'Alcohol-free') +
+    (needSetup ? '<button class="btn big" data-a="setsince">Save start dates</button>' : '') +
+    '<div id="slipbox"></div>';
+  openSheet(html, (a, b) => {
+    if (a === 'setsince') {
+      ['smoke', 'alcohol'].forEach(w => { const v = val('#since-' + w); if (v) A[w] = v; });
+      const dates = [A.smoke, A.alcohol].filter(Boolean).sort();
+      if (!A.start && dates.length) A.start = dates[0];
+      save(); closeSheet(); render();
+    }
+    if (a === 'slip') {
+      const w = b.dataset.w;
+      sheet.querySelector('#slipbox').innerHTML = '<div class="card" style="background:#262A31">' + dateField('slipdate') +
+        '<label class="field">What was going on? (optional)<input class="text" id="slipnote" placeholder="Party, stress, a friend offered…"></label>' +
+        '<button class="btn big light" data-a="slipsave" data-w="' + w + '">Save and start again</button></div>';
+      sheet.scrollTop = sheet.scrollHeight;
+    }
+    if (a === 'slipsave') {
+      const w = b.dataset.w; const d = val('#slipdate') || today();
+      A.slips.push({ id: uid(), what: w, date: d, note: val('#slipnote') || '' });
+      if (!A[w] || d > A[w]) A[w] = d;
+      save(); closeSheet(); render(); toast('Saved. Day 0, keep going.');
+    }
+  });
+}
+
+/* ---------- Gym ---------- */
+function openGymPicker() {
+  const next = S.settings.cycle[S.settings.cycleIndex % S.settings.cycle.length];
+  const html = '<h2>Which session?</h2>' + ['legs', 'push', 'pull'].map(s =>
+    '<button class="btn big ' + (s === next ? '' : 'quiet') + '" data-a="split" data-s="' + s + '">' + SPLIT_LABEL[s] + (s === next ? ' (next in your cycle)' : '') + '</button>').join('');
+  openSheet(html, (a, b) => { if (a === 'split') { closeSheet(); startGym(b.dataset.s); } });
+}
+function startGym(split) {
+  if (S.draft && S.draft.split !== split && S.draft.exercises.some(x => x.sets.some(s => s.done))) { go('gym'); toast('Finish or discard your open session first'); return; }
+  if (!S.draft || S.draft.split !== split) {
+    S.draft = { split, date: today(), started: Date.now(), sel: null, exercises: EX[split].map(e => draftEx(e[0])) };
+    S.draft.exercises[0].open = true;
+    save();
+  }
+  go('gym');
+}
+function draftEx(id) {
+  const sug = suggestion(id);
+  return { id, open: false, up: sug.up, first: sug.first, prevText: sug.prev ? describeSets(sug.prev, EXMAP[id].mode) : '', sets: sug.sets.map(s => Object.assign({ done: false }, s)) };
+}
+function renderGym() {
+  const D = S.draft;
+  if (!D) { go('home'); return; }
+  if (!D.sel) {
+    const oi = D.exercises.findIndex(x => x.open);
+    if (oi >= 0) { const sj = D.exercises[oi].sets.findIndex(s => !s.done); if (sj >= 0) D.sel = [oi, sj]; }
+  }
+  const doneEx = D.exercises.filter(x => x.sets.length && x.sets.every(s => s.done)).length;
+  const mins = Math.max(0, Math.round((Date.now() - D.started) / 60000));
+  let html = '<div class="row"><button class="iconbtn" data-a="home" aria-label="Back">' + icon('back') + '</button><div class="grow"><h1>' + SPLIT_LABEL[D.split] + '</h1><div class="small muted">' + doneEx + ' of ' + D.exercises.length + ' done, ' + mins + ' min in</div></div></div>';
+  D.exercises.forEach((x, i) => { html += exCard(x, i); });
+  if (!D.exercises.some(x => EXMAP[x.id].split === 'core')) {
+    html += '<button class="btn big quiet" data-a="addcore" style="border:1.5px dashed #3A3F48;background:transparent">' + icon('plus', ' style="width:18px;height:18px"') + 'Add core finisher: abs and plank</button>';
+  }
+  html += '<button class="btn big light" data-a="finish">Finish session</button>' +
+    '<button class="btn quiet" data-a="discard" style="background:transparent;color:#8D939E">Discard session</button>' +
+    '<div class="tiny muted" style="text-align:center">Saved on your phone as you go, even offline.</div>';
+  view.innerHTML = html;
+}
+function exCard(x, i) {
+  const ex = EXMAP[x.id];
+  const allDone = x.sets.length && x.sets.every(s => s.done);
+  const time = ex.mode === 'time';
+  let sub = x.first ? 'First time: set your weight' : 'Last time: ' + x.prevText;
+  if (time) sub = x.first ? 'Hold for time' : 'Last time: ' + x.prevText;
+  if (allDone) sub = 'Today: ' + describeSets(x.sets, ex.mode);
+  let h = '<div class="ex' + (x.open ? ' active' : '') + (allDone && !x.open ? ' done' : '') + '">' +
+    '<div class="row"><button class="head grow" data-a="toggle" data-i="' + i + '"><span class="grow"><span class="name" style="display:block">' + esc(ex.name) + (allDone ? ' ✓' : '') + '</span><span class="small muted">' + esc(sub) + '</span></span></button>';
+  if (!x.first && !allDone) h += '<button class="btn ' + (x.up ? 'orange' : 'ghost') + '" data-a="same" data-i="' + i + '" style="padding:0 12px;font-size:13px">' + (x.up ? 'Log ' + (x.sets[0].w) + ' kg' : '✓ Same') + '</button>';
+  h += '</div>';
+  if (x.up && !allDone) h += '<div class="up">' + icon('up') + 'You hit 12 reps. Go heavier and start again at 8.</div>';
+  if (x.open) {
+    h += '<div class="cue">' + esc(ex.cue) + '</div><div class="stack" style="gap:6px">';
+    x.sets.forEach((s, j) => {
+      const sel = S.draft.sel && S.draft.sel[0] === i && S.draft.sel[1] === j;
+      if (sel) {
+        h += '<div class="editor"><div class="between small soft"><span>Set ' + (j + 1) + '</span><span class="muted">' + (time ? 'seconds' : '8 to 12 reps') + '</span></div><div class="row" style="gap:8px">' +
+          (time ? stepper('s', s.s, 'sec', 5) : stepper('w', s.w, 'kg', 2.5) + stepper('r', s.r, 'reps', 1)) +
+          '</div><button class="btn" data-a="setdone" data-i="' + i + '" data-j="' + j + '">Done with set ' + (j + 1) + '</button></div>';
+      } else {
+        h += '<div class="setrow' + (s.done ? ' done' : '') + '"><span class="small muted">Set ' + (j + 1) + '</span>' +
+          '<button data-a="sel" data-i="' + i + '" data-j="' + j + '" style="text-align:left;font-weight:600;min-height:44px;grid-column:span 2">' +
+          (time ? (s.s || 0) + ' s' : (s.w !== '' && s.w != null ? s.w + ' kg' : '– kg') + '&nbsp;&nbsp;× ' + s.r) + '</button>' +
+          '<button class="check" data-a="tick" data-i="' + i + '" data-j="' + j + '" aria-label="' + (s.done ? 'Mark set ' + (j + 1) + ' not done' : 'Mark set ' + (j + 1) + ' done') + '">' + (s.done ? icon('check') : '') + '</button></div>';
+      }
+    });
+    h += '</div><div class="row" style="gap:8px"><button class="btn quiet grow" data-a="addset" data-i="' + i + '" style="font-size:13px">Add set</button>' +
+      (x.sets.length > 1 ? '<button class="btn quiet grow" data-a="rmset" data-i="' + i + '" style="font-size:13px">Remove last set</button>' : '') + '</div>';
+  }
+  return h + '</div>';
+}
+function stepper(field, value, unit, step) {
+  return '<div class="stepper grow"><button data-a="step" data-f="' + field + '" data-d="-' + step + '" aria-label="Less ' + unit + '">−</button>' +
+    '<span class="grow" style="display:flex;flex-direction:column;align-items:center"><input inputmode="decimal" data-f="' + field + '" value="' + esc(value == null ? '' : value) + '" placeholder="0" aria-label="' + unit + '"><span class="tiny muted">' + unit + '</span></span>' +
+    '<button data-a="step" data-f="' + field + '" data-d="' + step + '" aria-label="More ' + unit + '">+</button></div>';
+}
+function selSet() { const D = S.draft; if (!D || !D.sel) return null; return D.exercises[D.sel[0]].sets[D.sel[1]]; }
+view.addEventListener('input', e => {
+  const f = e.target.dataset.f; if (!f || route !== 'gym') return;
+  const s = selSet(); if (!s) return;
+  s[f] = f === 'w' ? (e.target.value === '' ? '' : num(e.target.value)) : num(e.target.value);
+  save();
+});
+handlers.home = () => go('home');
+handlers.toggle = b => { const i = +b.dataset.i; const x = S.draft.exercises[i]; x.open = !x.open; if (S.draft.sel && (S.draft.sel[0] === i || x.open)) S.draft.sel = null; if (x.open) S.draft.exercises.forEach((y, k) => { if (k !== i) y.open = false; }); save(); renderGym(); };
+handlers.same = b => {
+  const x = S.draft.exercises[+b.dataset.i];
+  x.sets.forEach(s => { s.done = true; }); x.open = false;
+  const nx = S.draft.exercises.find(y => !y.sets.every(s => s.done)); S.draft.exercises.forEach(y => { y.open = y === nx; });
+  S.draft.sel = null; save(); renderGym();
+};
+handlers.sel = b => { S.draft.sel = [+b.dataset.i, +b.dataset.j]; save(); renderGym(); };
+handlers.tick = b => { const s = S.draft.exercises[+b.dataset.i].sets[+b.dataset.j]; s.done = !s.done; save(); renderGym(); };
+handlers.step = b => {
+  const s = selSet(); if (!s) return;
+  const f = b.dataset.f, d = Number(b.dataset.d);
+  const cur = num(s[f] === '' ? 0 : s[f]);
+  s[f] = Math.max(0, Math.round((cur + d) * 10) / 10);
+  save(); renderGym();
+};
+handlers.setdone = b => {
+  const i = +b.dataset.i, j = +b.dataset.j; const x = S.draft.exercises[i];
+  x.sets[j].done = true;
+  const nj = x.sets.findIndex(s => !s.done);
+  if (nj >= 0) {
+    if (x.first) { x.sets[nj].w = x.sets[j].w; x.sets[nj].r = x.sets[j].r; if (x.sets[j].s) x.sets[nj].s = x.sets[j].s; }
+    S.draft.sel = [i, nj];
+  } else {
+    S.draft.sel = null; x.open = false;
+    const ni = S.draft.exercises.findIndex(y => !y.sets.every(s => s.done));
+    if (ni >= 0) S.draft.exercises[ni].open = true;
+  }
+  save(); renderGym();
+};
+handlers.addset = b => { const x = S.draft.exercises[+b.dataset.i]; const l = x.sets[x.sets.length - 1]; x.sets.push(Object.assign({}, l, { done: false })); save(); renderGym(); };
+handlers.rmset = b => { const x = S.draft.exercises[+b.dataset.i]; x.sets.pop(); S.draft.sel = null; save(); renderGym(); };
+handlers.addcore = () => { EX.core.forEach(e => S.draft.exercises.push(draftEx(e[0]))); save(); renderGym(); };
+handlers.discard = () => {
+  const old = S.draft; S.draft = null; save(); go('home');
+  toast('Session discarded', 'Undo', () => { S.draft = old; save(); go('gym'); });
+};
+handlers.finish = () => {
+  const D = S.draft;
+  const exercises = D.exercises.map(x => ({ id: x.id, sets: x.sets.filter(s => s.done).map(s => EXMAP[x.id].mode === 'time' ? { s: s.s } : { w: s.w === '' ? '' : num(s.w), r: num(s.r) }) })).filter(x => x.sets.length);
+  if (!exercises.length) { toast('Tick at least one set first'); return; }
+  const e = { id: uid(), t: Date.now(), type: 'gym', date: D.date, split: D.split, exercises, min: Math.round((Date.now() - D.started) / 60000) };
+  S.entries.push(e);
+  advanceCycle(D.split);
+  S.draft = null; save(); go('home'); toast(SPLIT_LABEL[e.split] + ' session saved');
+};
+function advanceCycle(kind) {
+  const c = S.settings.cycle; const n = c.length;
+  for (let k = 0; k < n; k++) {
+    const idx = (S.settings.cycleIndex + k) % n;
+    if (c[idx] === kind) { S.settings.cycleIndex = (idx + 1) % n; return; }
+  }
+}
+
+/* ---------- Run ---------- */
+function renderRun() {
+  const l = last('run');
+  const km = l && l.km ? l.km : '';
+  const time = l && l.sec ? mmss(l.sec) : '';
+  const wk = runsThisWeek();
+  const goal = S.settings.runGoal;
+  const recent = S.entries.filter(e => e.type === 'run').sort((a, b) => a.date < b.date ? 1 : -1).slice(0, 4);
+  let html = '<div class="row"><button class="iconbtn" data-a="home" aria-label="Back">' + icon('back') + '</button><div class="grow"><h1>Run</h1><div class="small muted">' + esc(long(today())) + '</div></div><span class="chip-icon" style="background:#F2994A;color:#0F131A">' + icon('run') + '</span></div>' +
+    '<div class="card">' + (l ? '<div class="small muted">Filled in from your last run. Change what\'s different.</div>' : '') +
+    '<div class="row" style="gap:10px;align-items:stretch"><label class="field grow">Distance<span class="inputbox"><input id="rkm" inputmode="decimal" value="' + esc(km) + '" placeholder="0"><span>km</span></span></label>' +
+    '<label class="field grow">Time<span class="inputbox"><input id="rtime" inputmode="numeric" value="' + esc(time) + '" placeholder="mm:ss"><span>min</span></span></label></div>' +
+    '<div id="pacebox"></div></div>' +
+    '<label class="field">Note (optional)<input class="text" id="rnote" placeholder="How did it feel?"></label>' +
+    dateField('rdate') +
+    '<div class="card"><div class="between"><h2>This week</h2><span class="small muted">Goal: ' + goal + ' run' + (goal > 1 ? 's' : '') + '</span></div>' +
+    '<div class="row"><div class="grow" style="height:10px;border-radius:999px;background:#262A31;overflow:hidden"><div style="height:100%;width:' + Math.min(100, Math.round(wk.count / goal * 100)) + '%;background:#F2994A;border-radius:999px"></div></div><span class="small" style="font-weight:600">' + wk.count + ' of ' + goal + '</span></div>' +
+    '<div class="small muted">' + (l && l.km ? 'Next run: keep ' + l.km + ' km, or add 0.5 km if your knees felt fine.' : 'Start easy. Distance can grow once your knees are happy.') + '</div></div>';
+  if (recent.length) {
+    html += '<div class="stack" style="gap:6px"><h2>Recent runs</h2>' + recent.map(r =>
+      '<div class="hitem" style="min-height:44px"><span class="soft grow">' + short(r.date) + '</span><span style="font-weight:600">' + (r.km ? r.km + ' km' + (r.sec ? ' in ' + mmss(r.sec) : '') : (r.sec ? mmss(r.sec) + ' min' : (r.min ? r.min + ' min' : ''))) + '</span><span class="small muted">' + (r.km && r.sec ? mmss(r.sec / r.km) + ' /km' : '') + '</span></div>').join('') + '</div>';
+  }
+  html += '<button class="btn big orange" data-a="saverun">Save run</button>';
+  view.innerHTML = html;
+  updatePace();
+}
+function updatePace() {
+  const box = document.getElementById('pacebox'); if (!box) return;
+  const km = num(val('#rkm')); const sec = parseTime(val('#rtime'));
+  if (!km || !sec) { box.innerHTML = ''; return; }
+  const pace = sec / km;
+  const fast = pace < 405;
+  box.innerHTML = '<div class="row" style="justify-content:space-between;padding:10px 12px;border-radius:12px;background:' + (fast ? '#2B2218' : '#262A31') + '"><div><div class="small" style="color:' + (fast ? '#F7B77A' : '#C9CDD4') + '">Pace</div><div class="cond" style="font-size:26px;line-height:1">' + mmss(pace) + '<span class="muted" style="font-size:13px;font-weight:500;font-stretch:100%"> per km</span></div></div>' +
+    '<div class="small" style="text-align:right;line-height:1.35;color:' + (fast ? '#F7B77A' : '#A3A9B4') + '">' + (fast ? 'Faster than your easy pace<br>Aim for 6:45 to 7:00' : 'Nice and easy<br>Good for your knees') + '</div></div>';
+}
+view.addEventListener('input', e => { if (route === 'run' && (e.target.id === 'rkm' || e.target.id === 'rtime')) updatePace(); });
+handlers.saverun = () => {
+  const km = num(val('#rkm')); const sec = parseTime(val('#rtime'));
+  if (!km && !sec) { toast('Add distance or time'); return; }
+  const e = { id: uid(), t: Date.now(), type: 'run', date: val('#rdate') || today(), km: km || null, sec: sec || null, note: val('#rnote') || '' };
+  S.entries.push(e);
+  if (S.settings.cycle[S.settings.cycleIndex % S.settings.cycle.length] === 'run') advanceCycle('run');
+  save(); go('home'); toast('Run saved', 'Undo', () => { S.entries = S.entries.filter(x => x.id !== e.id); save(); render(); });
+};
+
+/* ---------- History ---------- */
+function describe(e) {
+  const a = act(e.type);
+  if (e.type === 'gym') {
+    const n = (e.exercises || []).length;
+    return { title: 'Gym: ' + (SPLIT_LABEL[e.split] || ''), sub: n ? n + ' exercise' + (n > 1 ? 's' : '') + (e.min ? ', ' + e.min + ' min' : '') : 'No sets recorded' };
+  }
+  if (e.type === 'run') return { title: 'Run', sub: [e.km ? e.km + ' km' : '', e.sec ? mmss(e.sec) : (e.min ? e.min + ' min' : ''), e.km && e.sec ? mmss(e.sec / e.km) + ' /km' : '', e.note].filter(Boolean).join(', ') };
+  if (e.type === 'yoga') return { title: 'Yoga' + (e.day ? ': day ' + e.day : ''), sub: [e.program, e.style, e.min ? e.min + ' min' : '', e.note].filter(Boolean).join(', ') };
+  if (e.type === 'meditate') return { title: 'Meditate: ' + (e.slot || 'evening'), sub: (e.min || 10) + ' min' };
+  return { title: a.label, sub: [e.min ? e.min + ' min' : '', e.dist ? e.dist + ' ' + (a.dist || '') : '', e.style, e.note].filter(Boolean).join(', ') };
+}
+function renderHistory() {
+  const items = [];
+  S.entries.forEach(e => items.push({ kind: 'entry', date: e.date, t: e.t || 0, e }));
+  S.body.forEach(b => items.push({ kind: 'body', date: b.date, t: b.t || 0, e: b }));
+  S.sleep.forEach(s => items.push({ kind: 'sleep', date: s.date, t: 0, e: s }));
+  S.abstain.slips.forEach(s => items.push({ kind: 'slip', date: s.date, t: 0, e: s }));
+  items.sort((a, b) => a.date === b.date ? b.t - a.t : (a.date < b.date ? 1 : -1));
+  let html = '<h1>History</h1>';
+  if (!items.length) html += '<div class="card"><div class="soft">Nothing logged yet. Your first entry shows up here.</div></div>';
+  let cur = null;
+  items.forEach(it => {
+    if (it.date !== cur) { if (cur) html += '</div>'; cur = it.date; html += '<div class="hday"><div class="small muted" style="padding:6px 2px 0">' + esc(long(it.date)) + '</div>'; }
+    let ic, bg, ink, title, sub;
+    if (it.kind === 'entry') { const a = act(it.e.type); ic = actIcon(it.e.type); bg = a.color; ink = a.ink; const d = describe(it.e); title = d.title; sub = d.sub; }
+    else if (it.kind === 'body') { ic = 'chart'; bg = '#262A31'; ink = '#F1F2F4'; title = 'Body check-in'; sub = [it.e.weight ? it.e.weight + ' kg' : '', it.e.waist ? 'waist ' + it.e.waist + ' cm' : '', it.e.arm ? 'arm ' + it.e.arm + ' cm' : ''].filter(Boolean).join(', '); }
+    else if (it.kind === 'sleep') { ic = 'sleep'; bg = '#262A31'; ink = '#F1F2F4'; title = 'Sleep'; sub = it.e.bed + ' to ' + it.e.wake + ', ' + fmtH(it.e.hours) + (it.e.energy ? ', energy ' + it.e.energy + '/5' : ''); }
+    else { ic = 'shield'; bg = '#262A31'; ink = '#F1F2F4'; title = it.e.what === 'smoke' ? 'Smoked' : 'Had a drink'; sub = it.e.note || 'Counter restarted'; }
+    html += '<div class="hitem"><span class="chip-icon" style="background:' + bg + ';color:' + ink + '">' + icon(ic) + '</span><div class="grow"><div style="font-weight:600">' + esc(title) + '</div>' + (sub ? '<div class="sub">' + esc(sub) + '</div>' : '') + '</div>' +
+      '<button class="iconbtn" style="background:transparent" data-a="del" data-k="' + it.kind + '" data-id="' + esc(it.e.id) + '" aria-label="Delete ' + esc(title) + '">' + icon('trash') + '</button></div>';
+  });
+  if (cur) html += '</div>';
+  view.innerHTML = html;
+}
+handlers.del = b => {
+  const k = b.dataset.k, id = b.dataset.id;
+  const coll = k === 'entry' ? 'entries' : k === 'body' ? 'body' : k === 'sleep' ? 'sleep' : null;
+  let removed, arr;
+  if (coll) { arr = S[coll]; } else { arr = S.abstain.slips; }
+  const idx = arr.findIndex(x => x.id === id); if (idx < 0) return;
+  removed = arr.splice(idx, 1)[0];
+  save(); renderHistory();
+  toast('Deleted', 'Undo', () => { arr.splice(idx, 0, removed); save(); render(); });
+};
+
+/* ---------- Progress ---------- */
+let progSel = 'yoga';
+let strengthSel = null;
+function renderProgress() {
+  const t = today();
+  const present = allKinds().filter(k => ['yoga', 'meditate', 'gym', 'run'].includes(k) || S.entries.some(e => e.type === k));
+  const order = ['yoga', 'meditate', 'gym', 'run'].concat(present.filter(k => !['yoga', 'meditate', 'gym', 'run'].includes(k))).concat(['all']);
+  if (!order.includes(progSel)) progSel = 'yoga';
+  const sel = progSel;
+  const meta = sel === 'all' ? { label: 'All', color: '#4F8EF7', ink: '#0F131A' } : act(sel);
+
+  // per-day level
+  const level = {};
+  S.entries.forEach(e => {
+    if (sel === 'all') level[e.date] = (level[e.date] || 0) + 1;
+    else if (e.type === sel) level[e.date] = (level[e.date] || 0) + 1;
+  });
+  const days = Object.keys(level);
+  const first = firstDate(sel === 'all' ? 'all' : sel);
+  let big, bigLabel, sub, legend;
+  if (sel === 'yoga' || sel === 'meditate') {
+    const s = streak(sel);
+    big = s; bigLabel = s === 1 ? 'day in a row' : 'days in a row';
+    const span = first ? diff(t, first) + 1 : 0;
+    sub = first ? days.length + ' of ' + span + ' days since you started on ' + short(first) : 'Nothing logged yet';
+    if (sel === 'meditate') {
+      const mornings = S.entries.filter(e => e.type === 'meditate' && e.slot === 'morning').length;
+      const evenings = S.entries.filter(e => e.type === 'meditate' && (e.slot || 'evening') === 'evening').length;
+      sub += '. ' + mornings + ' morning, ' + evenings + ' evening sessions';
+      legend = 'Bright: morning and evening. Dim: one session. Grey: none.';
+    } else legend = 'Filled square: you did yoga that day. Grey: you didn\'t.';
+  } else if (sel === 'all') {
+    big = days.length; bigLabel = 'active days'; sub = first ? 'Since ' + short(first) : 'Nothing logged yet'; legend = 'Brighter blue means more activities that day.';
+  } else {
+    const n = S.entries.filter(e => e.type === sel).length;
+    big = n; bigLabel = sel === 'run' ? (n === 1 ? 'run' : 'runs') : (n === 1 ? 'session' : 'sessions');
+    if (sel === 'run') { const km = S.entries.filter(e => e.type === 'run').reduce((s, r) => s + (r.km || 0), 0); sub = first ? Math.round(km * 10) / 10 + ' km since ' + short(first) : 'Nothing logged yet'; }
+    else sub = first ? 'Since ' + short(first) : 'Nothing logged yet';
+    legend = 'Filled square: ' + meta.label.toLowerCase() + ' that day.';
+  }
+  const allScale = ['#262A31', '#2C4F8C', '#4F8EF7', '#BFD5FF'];
+  const colorFor = n => {
+    if (sel === 'all') return allScale[Math.min(n, 3)];
+    if (!n) return '#262A31';
+    if (sel === 'meditate') return n >= 2 ? meta.color : meta.dim;
+    return meta.color;
+  };
+  // months: from first data month (or this month) for at least 10 months
+  const startM = (S.entries.length ? S.entries.reduce((m, e) => e.date < m ? e.date : m, t) : t).slice(0, 7);
+  const months = [];
+  let y = Number(startM.slice(0, 4)), m = Number(startM.slice(5, 7));
+  const lastMs = S.settings.milestones.map(x => x.month).sort().pop() || '';
+  while (months.length < 10 || (y + '-' + pad(m)) <= lastMs) {
+    months.push(y + '-' + pad(m)); m++; if (m > 12) { m = 1; y++; }
+    if (months.length > 24) break;
+  }
+  let grid = '';
+  months.forEach(ym => {
+    const [yy, mm] = ym.split('-').map(Number);
+    const len = new Date(yy, mm, 0).getDate();
+    let cells = '', count = 0;
+    for (let d = 1; d <= len; d++) {
+      const key = ym + '-' + pad(d);
+      const n = level[key] || 0; if (n) count++;
+      const fut = key > t;
+      cells += '<span style="background:' + (fut ? '#1F232A' : colorFor(n)) + (key === t ? ';box-shadow:0 0 0 1.5px #F1F2F4' : '') + '"></span>';
+    }
+    const ms = S.settings.milestones.find(x => x.month === ym);
+    const note = ms ? ms.label : (count ? count + (count === 1 ? ' day' : ' days') : '');
+    grid += '<div class="m"><span class="ml">' + MON[mm - 1] + '</span><span class="cells">' + cells + '</span><span class="note">' + esc(note) + '</span></div>';
+  });
+
+  let html = '<h1>Progress</h1><div class="card" style="gap:12px"><div class="chiprow">' +
+    order.map(k => { const a = k === 'all' ? { label: 'All', color: '#4F8EF7', ink: '#0F131A' } : act(k); return '<button data-a="psel" data-k="' + esc(k) + '" style="' + (k === sel ? 'background:' + a.color + ';color:' + a.ink : '') + '" aria-pressed="' + (k === sel) + '">' + esc(a.label) + '</button>'; }).join('') +
+    '</div><div class="row" style="align-items:baseline;gap:8px"><span class="cond" style="font-size:40px;line-height:1">' + big + '</span><span class="stack" style="gap:1px"><span style="font-size:14px;font-weight:600">' + esc(bigLabel) + '</span><span class="small muted">' + esc(sub) + '</span></span></div>' +
+    '<div class="yr">' + grid + '</div><div class="tiny muted">' + esc(legend) + '</div></div>';
+
+  // Body
+  const bodyW = S.body.filter(b => b.weight).sort((a, b) => a.date < b.date ? -1 : 1);
+  const bodyM = S.body.filter(b => b.waist || b.arm).sort((a, b) => a.date < b.date ? -1 : 1);
+  const lw = bodyW[bodyW.length - 1]; const lm = bodyM[bodyM.length - 1];
+  html += '<div class="card"><div class="between"><h2>Body</h2><span class="small muted">' + (lw ? 'Weighed ' + (bodyW.length === 1 ? 'once, ' : bodyW.length + ' times, last ') + short(lw.date) : 'No weigh-ins yet') + '</span></div>' +
+    (lw ? '<div class="row" style="align-items:baseline;gap:8px"><span class="cond" style="font-size:40px;line-height:1">' + lw.weight + '<span class="muted" style="font-size:14px;font-weight:500;font-stretch:100%"> kg</span></span><span class="small soft">No goal weight set</span></div>' : '') +
+    (bodyW.length >= 2 ? lineChart(bodyW.map(b => ({ x: b.date, y: b.weight })), 'kg') : '') +
+    '<div class="small muted" style="line-height:1.4">' + (lm ? 'Last check-in ' + short(lm.date) + ': ' + [lm.waist ? 'waist ' + lm.waist + ' cm' : '', lm.arm ? 'arm ' + lm.arm + ' cm' : ''].filter(Boolean).join(', ') + '.' : 'While you build muscle, waist and strength say more than the scale.') + '</div>' +
+    '<div class="row" style="gap:8px"><button class="btn ghost grow" data-a="weigh">Add weight</button><button class="btn ghost grow" data-a="measure">Measure</button></div></div>';
+
+  // Strength
+  const hist = {};
+  S.entries.filter(e => e.type === 'gym').sort((a, b) => a.date < b.date ? -1 : 1).forEach(e => (e.exercises || []).forEach(x => {
+    const ws = x.sets.map(s => num(s.w)).filter(Boolean); if (!ws.length) return;
+    (hist[x.id] = hist[x.id] || []).push({ x: e.date, y: Math.max.apply(null, ws) });
+  }));
+  const ready = Object.keys(hist).filter(k => hist[k].length >= 2);
+  html += '<div class="card"><h2>Strength</h2>';
+  if (!ready.length) html += '<div class="small muted" style="line-height:1.45">Each exercise gets its own weight curve after two sessions with weights. Keep logging and it fills in.</div>';
+  else {
+    if (!ready.includes(strengthSel)) strengthSel = ready[0];
+    html += '<select class="text" id="exsel" aria-label="Exercise">' + ready.map(k => '<option value="' + k + '"' + (k === strengthSel ? ' selected' : '') + '>' + esc(EXMAP[k] ? EXMAP[k].name : k) + '</option>').join('') + '</select>' +
+      lineChart(hist[strengthSel], 'kg');
+  }
+  html += '</div>';
+  view.innerHTML = html;
+  const sel2 = document.getElementById('exsel'); if (sel2) sel2.onchange = () => { strengthSel = sel2.value; renderProgress(); };
+}
+function lineChart(pts, unit) {
+  const W = 320, H = 130, pl = 34, pr = 10, pt = 10, pb = 22;
+  const ys = pts.map(p => p.y); let mn = Math.min.apply(null, ys), mx = Math.max.apply(null, ys);
+  if (mn === mx) { mn -= 1; mx += 1; }
+  const X = i => pl + (pts.length === 1 ? 0 : i * (W - pl - pr) / (pts.length - 1));
+  const Y = v => pt + (mx - v) * (H - pt - pb) / (mx - mn);
+  const path = pts.map((p, i) => (i ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(p.y).toFixed(1)).join(' ');
+  return '<svg class="chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Chart from ' + esc(pts[0].y) + ' to ' + esc(pts[pts.length - 1].y) + ' ' + unit + '">' +
+    '<line x1="' + pl + '" x2="' + (W - pr) + '" y1="' + Y(mx) + '" y2="' + Y(mx) + '" stroke="#2E333B"/><line x1="' + pl + '" x2="' + (W - pr) + '" y1="' + Y(mn) + '" y2="' + Y(mn) + '" stroke="#2E333B"/>' +
+    '<text x="' + (pl - 6) + '" y="' + (Y(mx) + 4) + '" fill="#A3A9B4" font-size="11" text-anchor="end">' + Math.round(mx * 10) / 10 + '</text><text x="' + (pl - 6) + '" y="' + (Y(mn) + 4) + '" fill="#A3A9B4" font-size="11" text-anchor="end">' + Math.round(mn * 10) / 10 + '</text>' +
+    '<path d="' + path + '" fill="none" stroke="#4F8EF7" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>' +
+    pts.map((p, i) => '<circle cx="' + X(i) + '" cy="' + Y(p.y) + '" r="3.5" fill="#4F8EF7"/>').join('') +
+    '<text x="' + pl + '" y="' + (H - 4) + '" fill="#A3A9B4" font-size="11">' + short(pts[0].x) + '</text><text x="' + (W - pr) + '" y="' + (H - 4) + '" fill="#A3A9B4" font-size="11" text-anchor="end">' + short(pts[pts.length - 1].x) + '</text></svg>';
+}
+handlers.psel = b => { progSel = b.dataset.k; renderProgress(); };
+handlers.weigh = () => {
+  openSheet('<h2>Weight</h2><label class="field">Kilograms<input class="text" id="bw" inputmode="decimal" autofocus placeholder="92.5"></label>' + dateField('bwd') + '<button class="btn big" data-a="bsave">Save</button>', a => {
+    if (a !== 'bsave') return; const w = num(val('#bw')); if (!w) return;
+    S.body.push({ id: uid(), t: Date.now(), date: val('#bwd') || today(), weight: w }); save(); closeSheet(); render(); toast('Weight saved');
+  });
+};
+handlers.measure = () => {
+  openSheet('<h2>Monthly check-in</h2><div class="small muted">Measure at the same spot each time: waist at the navel, arm at the widest point, relaxed.</div><div class="row"><label class="field grow">Waist (cm)<input class="text" id="bwa" inputmode="decimal" autofocus></label><label class="field grow">Arm (cm)<input class="text" id="bar" inputmode="decimal"></label></div>' + dateField('bmd') + '<button class="btn big" data-a="msave">Save</button>', a => {
+    if (a !== 'msave') return; const wa = num(val('#bwa')), ar = num(val('#bar')); if (!wa && !ar) return;
+    S.body.push({ id: uid(), t: Date.now(), date: val('#bmd') || today(), waist: wa || null, arm: ar || null }); save(); closeSheet(); render(); toast('Check-in saved');
+  });
+};
+
+/* ---------- Settings ---------- */
+function renderSettings() {
+  const st = S.settings; const b = st.backup;
+  let html = '<div class="row"><button class="iconbtn" data-a="home" aria-label="Back">' + icon('back') + '</button><h1 class="grow">Settings</h1></div>';
+  html += '<div class="card"><h2>Buttons on Today</h2><div class="small muted">Switch on what you do where you are right now. Everything else stays under More.</div>' +
+    allKinds().map(k => '<div class="toggle-row"><span class="chip-icon" style="background:' + act(k).color + ';color:' + act(k).ink + '">' + icon(actIcon(k)) + '</span><span class="grow">' + esc(act(k).label) + '</span><button class="switch" role="switch" aria-checked="' + st.pinned.includes(k) + '" aria-label="' + esc(act(k).label) + ' on Today" data-a="pin" data-k="' + esc(k) + '"></button></div>').join('') + '</div>';
+  html += '<div class="card"><h2>Runs per week</h2><div class="seg">' + [1, 2, 3].map(n => '<button data-a="rgoal" data-n="' + n + '" aria-pressed="' + (st.runGoal === n) + '">' + n + '</button>').join('') + '</div></div>';
+  html += '<div class="card"><h2>Sleep</h2><div class="row"><label class="field grow">Bedtime<input class="text" type="time" id="setbed" value="' + esc(st.bed) + '"></label><label class="field grow">Wake up<input class="text" type="time" id="setwake" value="' + esc(st.wake) + '"></label></div></div>';
+  html += '<div class="card"><h2>Gym cycle</h2><div class="small muted">' + st.cycle.map((c, i) => (i === st.cycleIndex % st.cycle.length ? '<b style="color:#F1F2F4">' + SPLIT_LABEL[c] + '</b>' : SPLIT_LABEL[c])).join(', ') + '</div><div class="seg">' + ['legs', 'push', 'pull', 'run'].map(c => '<button data-a="setnext" data-c="' + c + '">Next: ' + SPLIT_LABEL[c] + '</button>').join('') + '</div></div>';
+  html += '<div class="card"><h2>Backup</h2><div class="small muted" style="line-height:1.45">Your data lives only on this phone. ' + (b.lastExport || b.lastAuto ? 'Last backup: ' + short((b.lastAuto && (!b.lastExport || b.lastAuto > b.lastExport)) ? b.lastAuto : b.lastExport) + '.' : 'No backup yet.') + '</div>' +
+    '<div class="stack"><div class="small soft">Remind me every</div><div class="seg">' + [7, 14].map(n => '<button data-a="bevery" data-n="' + n + '" aria-pressed="' + (b.every === n) + '">' + n + ' days</button>').join('') + '</div></div>' +
+    '<button class="btn big" data-a="export">Export backup file</button><div class="tiny muted">On iPhone choose "Save to Files", then Google Drive.</div>' +
+    '<label class="btn big quiet" style="cursor:pointer">Import backup file<input type="file" id="importfile" accept="application/json,.json" hidden></label>' +
+    '<details' + (b.repo ? ' open' : '') + '><summary class="small soft" style="min-height:44px;display:flex;align-items:center">Automatic backup to a private GitHub repo</summary><div class="stack">' +
+    '<div class="tiny muted" style="line-height:1.45">When you open the app with internet and a backup is due, it saves a copy to your private repo by itself. Use a fine-grained token that can only write to that one repo.</div>' +
+    '<label class="field">Repo (owner/name)<input class="text" id="ghrepo" value="' + esc(b.repo) + '" placeholder="buildermilder78/training-log-data" autocapitalize="off" autocorrect="off"></label>' +
+    '<label class="field">Token<input class="text" id="ghtoken" type="password" value="' + esc(b.token) + '" placeholder="github_pat_…" autocapitalize="off" autocorrect="off"></label>' +
+    '<div class="row" style="gap:8px"><button class="btn quiet grow" data-a="ghsave">Save</button><button class="btn grow" data-a="ghnow">Back up now</button></div></div></details></div>';
+  html += '<div class="tiny muted" style="text-align:center">Training Log, works offline. Version ' + VERSION + '</div>';
+  view.innerHTML = html;
+  ['setbed', 'setwake'].forEach(id => { document.getElementById(id).onchange = e => { st[id === 'setbed' ? 'bed' : 'wake'] = e.target.value; save(); }; });
+  document.getElementById('importfile').onchange = e => { const f = e.target.files[0]; if (f) importFile(f); };
+}
+handlers.pin = b => { const k = b.dataset.k; const p = S.settings.pinned; const i = p.indexOf(k); if (i >= 0) p.splice(i, 1); else p.push(k); save(); renderSettings(); };
+handlers.rgoal = b => { S.settings.runGoal = +b.dataset.n; save(); renderSettings(); };
+handlers.bevery = b => { S.settings.backup.every = +b.dataset.n; save(); renderSettings(); };
+handlers.setnext = b => { const i = S.settings.cycle.indexOf(b.dataset.c); if (i >= 0) { S.settings.cycleIndex = i; save(); renderSettings(); toast('Next up: ' + SPLIT_LABEL[b.dataset.c]); } };
+handlers.ghsave = () => { S.settings.backup.repo = val('#ghrepo').trim(); S.settings.backup.token = val('#ghtoken').trim(); save(); toast('Saved'); };
+handlers.ghnow = async () => { handlers.ghsave(); const ok = await autoBackup(true); if (ok) renderSettings(); };
+
+/* ---------- Backup ---------- */
+function snapshot() {
+  const copy = JSON.parse(JSON.stringify(S));
+  copy.settings.backup.token = '';
+  copy.draft = null;
+  return { app: 'training-log', version: 1, exportedAt: new Date().toISOString(), data: copy };
+}
+function backupDue() {
+  const b = S.settings.backup;
+  const lastB = [b.lastExport, b.lastAuto].filter(Boolean).sort().pop();
+  if (!S.entries.length) return '';
+  if (!lastB) return 'No backup yet. Save a copy to your Drive.';
+  const d = diff(today(), lastB.slice(0, 10));
+  if (d >= b.every) return 'Last backup ' + d + ' days ago.';
+  return '';
+}
+async function exportBackup() {
+  const json = JSON.stringify(snapshot(), null, 1);
+  const name = 'training-log-backup-' + today() + '.json';
+  const file = new File([json], name, { type: 'application/json' });
+  try {
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({ files: [file], title: name });
+    } else {
+      const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    }
+    S.settings.backup.lastExport = today(); save(); render(); toast('Backup created');
+  } catch (e) { if (e && e.name !== 'AbortError') toast('Export failed. Try again.'); }
+}
+function importFile(f) {
+  const r = new FileReader();
+  r.onload = () => {
+    try {
+      const obj = JSON.parse(r.result);
+      if (!obj || obj.app !== 'training-log' || !obj.data) throw new Error('format');
+      const res = merge(obj.data); save(); render();
+      toast('Imported: ' + res + ' new entries');
+    } catch (e) { toast('This file is not a Training Log backup.'); }
+  };
+  r.readAsText(f);
+}
+function merge(D) {
+  const fresh = !S.entries.length && !S.body.length;
+  let added = 0;
+  ['entries', 'body', 'sleep'].forEach(k => {
+    const ids = new Set(S[k].map(x => x.id));
+    (D[k] || []).forEach(x => { if (!ids.has(x.id)) { S[k].push(x); added++; } });
+  });
+  const sl = new Set(S.abstain.slips.map(x => x.id));
+  ((D.abstain && D.abstain.slips) || []).forEach(x => { if (!sl.has(x.id)) S.abstain.slips.push(x); });
+  if (D.abstain) ['smoke', 'alcohol'].forEach(w => { const v = D.abstain[w]; if (v && (!S.abstain[w] || v > S.abstain[w])) S.abstain[w] = v; });
+  if (D.abstain && D.abstain.start && (!S.abstain.start || D.abstain.start < S.abstain.start)) S.abstain.start = D.abstain.start;
+  if (fresh && D.settings) {
+    const keepBackup = S.settings.backup;
+    S.settings = Object.assign({}, S.settings, D.settings);
+    S.settings.backup = Object.assign({}, keepBackup, { every: (D.settings.backup || {}).every || keepBackup.every });
+  }
+  return added;
+}
+function b64(str) { const bytes = new TextEncoder().encode(str); let bin = ''; bytes.forEach(b => { bin += String.fromCharCode(b); }); return btoa(bin); }
+async function ghPut(repo, token, path, content, message) {
+  const url = 'https://api.github.com/repos/' + repo + '/contents/' + path;
+  const headers = { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json' };
+  let sha;
+  const g = await fetch(url, { headers });
+  if (g.ok) sha = (await g.json()).sha;
+  else if (g.status !== 404) throw new Error('get ' + g.status);
+  const body = { message, content: b64(content) }; if (sha) body.sha = sha;
+  const p = await fetch(url, { method: 'PUT', headers, body: JSON.stringify(body) });
+  if (!p.ok) throw new Error('put ' + p.status);
+}
+async function autoBackup(force) {
+  const b = S.settings.backup;
+  if (!b.repo || !b.token) { if (force) toast('Add repo and token first'); return false; }
+  if (!navigator.onLine) { if (force) toast('No internet right now'); return false; }
+  if (!force && b.lastAuto && diff(today(), b.lastAuto.slice(0, 10)) < b.every) return false;
+  try {
+    const json = JSON.stringify(snapshot(), null, 1);
+    await ghPut(b.repo, b.token, 'backups/latest.json', json, 'Backup ' + today());
+    await ghPut(b.repo, b.token, 'backups/' + today() + '.json', json, 'Backup ' + today());
+    b.lastAuto = today(); save(); toast('Backed up to GitHub'); if (route === 'home') render();
+    return true;
+  } catch (e) {
+    toast(String(e.message).includes('401') || String(e.message).includes('403') ? 'GitHub backup failed: check your token.' : 'GitHub backup failed. Will try again next time.');
+    return false;
+  }
+}
+
+/* ---------- Boot ---------- */
+const VERSION = '1.0.0';
+load();
+route = location.hash.slice(1) || 'home';
+render();
+setTimeout(() => autoBackup(false), 1500);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && route === 'home') render(); });
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+})();
