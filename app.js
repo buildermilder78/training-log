@@ -64,7 +64,7 @@ const EX = {
     ['push-6', 'Lateral-Front Combo', 'Raise to the side, bring forward, lower, raise again, open out diagonally.'],
     ['push-10', 'Upright Row', 'Dumbbells in front of your thighs, pull up close to your body to chest height. Elbows lead, no higher than your shoulders.'],
     ['push-7', 'Close-Grip Press', 'Lying flat, dumbbells together, elbows close to your body.'],
-    ['push-8', 'Skull Crushers', 'One arm at a time, left first. Lying on the bench, upper arm straight up and still, bend only the elbow and lower the dumbbell beside your head. Your free hand can steady the working arm. Same reps on the right as on the left.'],
+    ['push-8', 'Skull Crushers', 'One arm at a time, left first. Lying on the bench, upper arm straight up and still. Your free hand holds the working arm just above the elbow. Bend only the elbow and lower the dumbbell beside your ear. Same reps on the right as on the left.'],
     ['push-9', 'Kickbacks', 'One arm at a time, left first. Bent forward, upper arm fixed, extend your forearm back. Same reps on the right as on the left.']
   ],
   pull: [
@@ -98,7 +98,7 @@ const VIDEOS = {
   'push-5': [{ v: 'dxXxwOx9b3U', note: '' }],
   'push-10': [{ v: 'CgAdfBs9JfA', note: 'Stop at chest height, as in your tip.' }],
   'push-7': [{ v: 'cefsgoFQNNA', note: '' }],
-  'push-8': [{ v: 'DvgvfUFjb4E', note: '' }],
+  'push-8': [{ url: 'https://appbefit.com/exercises/dumbbell-skull-crusher-unilateral/', note: 'One arm, the other hand holds the working elbow. Opens the BeFit exercise page.' }],
   'push-9': [{ v: 'AbOUz070DC4', note: '' }],
   'pull-1': [{ v: 'hQgFixeXdZo', note: '' }],
   'pull-2': [{ v: 'W22YYKssrJg', note: '' }, { v: 'b80Ek9clN98', note: 'Alternative: chest down on an incline bench' }],
@@ -140,7 +140,11 @@ function rebuildExMap() {
   let cx = {};
   try { cx = (S && S.settings && S.settings.customEx) || {}; } catch (e) { cx = {}; }
   Object.keys(cx).forEach(split => (cx[split] || []).forEach(c => add(split, [c.id, c.name, c.cue, c.sets])));
+  let om = {};
+  try { om = (S && S.settings && S.settings.exMode) || {}; } catch (e) { om = {}; }
+  Object.keys(om).forEach(k => { if (EXMAP[k] && canSwitchMode(k) && (om[k] === 'time' || om[k] === 'reps')) EXMAP[k].mode = om[k]; });
 }
+function canSwitchMode(id) { return id === 'core-1' || id.indexOf('cx-') === 0; }
 rebuildExMap();
 function exList(split) {
   const ch = S.settings.variants || {};
@@ -237,6 +241,7 @@ function sanitize(D) {
     if (!['off', 'plus1', 'r2l4'].includes(st.leftMode)) st.leftMode = st.extraLeft === false ? 'off' : 'r2l4';
     if (st.customEx) st.customEx = cleanCustomEx(st.customEx);
     if (st.rest) { st.rest = { big: [90, 120, 180].includes(Number(st.rest.big)) ? Number(st.rest.big) : 120, small: [60, 90, 120].includes(Number(st.rest.small)) ? Number(st.rest.small) : 90, sound: st.rest.sound !== false, tone: ['tick', 'ding', 'wood', 'double'].includes(st.rest.tone) ? st.rest.tone : 'ding', awake: st.rest.awake !== false }; }
+    const em = {}; Object.keys(st.exMode || {}).forEach(k => { if (/^[\w-]{1,44}$/.test(k) && (st.exMode[k] === 'time' || st.exMode[k] === 'reps')) em[k] = st.exMode[k]; }); st.exMode = em;
     const vr = {}; Object.keys(st.variants || {}).forEach(k => { if (SLOTS[k] && SLOTS[k].includes(st.variants[k])) vr[k] = st.variants[k]; }); st.variants = vr;
     const vids = {}; Object.keys(st.videos || {}).forEach(k => { const u = String(st.videos[k] || ''); if (/^[\w-]{1,44}$/.test(k) && /^https:\/\/[^\s"'<>]{1,500}$/.test(u)) vids[k] = u; }); st.videos = vids;
     st.milestones = (st.milestones || []).filter(m => m && /^\d{4}-\d{2}$/.test(m.month)).map(m => ({ month: m.month, label: str(m.label, 20) }));
@@ -319,10 +324,12 @@ function medSlots(date) {
 function abstainDays(which) { const since = S.abstain[which]; return since ? Math.max(0, diff(today(), since)) : null; }
 
 function lastSetsFor(exId) {
-  const gyms = S.entries.filter(e => e.type === 'gym' && (e.exercises || []).some(x => x.id === exId && (x.sets || []).length))
+  const timeMode = EXMAP[exId] && EXMAP[exId].mode === 'time';
+  const fits = x => x.id === exId && (x.sets || []).length && x.sets.every(st => (st.s != null) === timeMode);
+  const gyms = S.entries.filter(e => e.type === 'gym' && (e.exercises || []).some(fits))
     .sort((a, b) => (a.date + (a.t || 0)) < (b.date + (b.t || 0)) ? 1 : -1);
   if (!gyms.length) return null;
-  return gyms[0].exercises.find(x => x.id === exId && (x.sets || []).length).sets;
+  return gyms[0].exercises.find(fits).sets;
 }
 function lastNoteFor(exId) {
   const gyms = S.entries.filter(e => e.type === 'gym' && (e.exercises || []).some(x => x.id === exId && x.note))
@@ -340,7 +347,7 @@ function suggestion(exId) {
     for (let i = 0; i < ex.sets; i++) sets.push(ex.mode === 'time' ? { s: 60 } : { w: '', r: 8 });
     return { sets, first: true, up: false };
   }
-  if (ex.mode === 'time') return { sets: prev.map(p => ({ s: p.s })), first: false, up: false };
+  if (ex.mode === 'time') return { sets: prev.map(p => ({ s: p.s })), first: false, up: false, prev: all };
   const ready = prev.every(p => (p.r || 0) >= 12);
   if (ready) {
     const w = Math.max.apply(null, prev.map(p => num(p.w))) + 2.5;
@@ -891,6 +898,9 @@ function exCard(x, i) {
   if (ln) h += '<div class="lastnote"><span class="tiny" style="color:#9DB8FF;font-weight:600">Your note from ' + short(ln.date) + '</span><span>' + esc(ln.text) + '</span></div>';
   if (x.note) h += '<button class="mynote" data-a="exnote" data-i="' + i + '"><span class="tiny muted">Note for next time</span><span>' + esc(x.note) + '</span></button>';
   else if (allDone || x.open) h += '<button class="tiny" data-a="exnote" data-i="' + i + '" style="align-self:flex-start;color:#9DB8FF;font-weight:600;min-height:36px">+ Note for next time</button>';
+  if (canSwitchMode(x.id) && x.open && !x.sets.some(s => s.done)) {
+    h += '<div class="seg">' + [['reps', 'Reps and kg'], ['time', 'Seconds']].map(m => '<button data-a="exmode" data-i="' + i + '" data-m="' + m[0] + '" aria-pressed="' + (ex.mode === m[0]) + '" style="font-size:13px">' + m[1] + '</button>').join('') + '</div>';
+  }
   const slot = slotOf(x.id);
   if (SLOTS[slot] && x.open && !x.sets.some(s => s.done)) {
     h += '<div class="stack" style="gap:6px"><div class="tiny muted">What does this gym have? Each one keeps its own numbers.</div><div class="seg">' + SLOTS[slot].map(v => '<button data-a="variant" data-i="' + i + '" data-v="' + v + '" aria-pressed="' + (v === x.id) + '" style="font-size:13px">' + VARIANT_LABEL[v] + '</button>').join('') + '</div></div>';
@@ -922,7 +932,7 @@ function exCard(x, i) {
 }
 function videoLinks(id) {
   const own = (S.settings.videos || {})[id];
-  const list = own ? [{ url: own, note: 'Your own video' }] : (VIDEOS[id] || []).map(x => ({ url: 'https://www.youtube.com/watch?v=' + x.v, note: x.note }));
+  const list = own ? [{ url: own, note: 'Your own video' }] : (VIDEOS[id] || []).map(x => ({ url: x.url || 'https://www.youtube.com/watch?v=' + x.v, note: x.note }));
   let h = '<div class="vids">';
   list.forEach((x, k) => {
     h += '<a class="vid" href="' + esc(x.url) + '" target="_blank" rel="noopener noreferrer"' + (k ? ' aria-label="Alternative video: ' + esc(x.note) + '"' : '') + '><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>' + (k ? 'Alternative: incline bench' : 'Video') + '</a>' + (x.note && !k ? '<span class="tiny muted" style="flex-basis:100%">' + esc(x.note) + '</span>' : '');
@@ -1005,6 +1015,12 @@ handlers.exnote = b => {
     if (a === 'exnotesave') { x.note = val('#exnotetext').trim().slice(0, 300); if (!x.note) delete x.note; save(); closeSheet(); renderGym(); }
     if (a === 'exnotedel') { delete x.note; save(); closeSheet(); renderGym(); }
   });
+};
+handlers.exmode = b => {
+  const i = +b.dataset.i; const x = S.draft.exercises[i]; const m = b.dataset.m;
+  if (x.sets.some(st => st.done) || EXMAP[x.id].mode === m) return;
+  S.settings.exMode = S.settings.exMode || {}; S.settings.exMode[x.id] = m; rebuildExMap();
+  const nx = draftEx(x.id); nx.open = true; if (x.note) nx.note = x.note; S.draft.exercises[i] = nx; S.draft.sel = null; save(); renderGym();
 };
 handlers.variant = b => {
   const i = +b.dataset.i, v = b.dataset.v; const x = S.draft.exercises[i];
@@ -1430,7 +1446,7 @@ async function autoBackup(force) {
 }
 
 /* ---------- Boot ---------- */
-const VERSION = '1.2.2';
+const VERSION = '1.2.3';
 load();
 if (navigator.storage && navigator.storage.persist) { navigator.storage.persist().catch(() => {}); }
 route = location.hash.slice(1) || 'home';
