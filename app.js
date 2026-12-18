@@ -74,6 +74,7 @@ const EX = {
     ['pull-4', 'Wide Row', 'Pull with your elbows further out.'],
     ['pull-5', 'Pullover', 'Lying down, lower one dumbbell behind your head and back over your chest.'],
     ['pull-6', 'Reverse Flyes', 'One arm at a time, left first. Chest down on an incline bench (30 to 45 degrees), or knee and hand on a bench. Not standing free. Open the almost straight arm out to the side, no twisting.'],
+    ['pull-11', 'Side-Lying Rear Delt Raise', 'One arm at a time, left first. Lie on your side on a bench, slightly bent arm, raise the dumbbell back and up to about shoulder height, lower slowly. Light weight, 12 to 15 reps.'],
     ['pull-7', 'Arm Openers', 'Slightly bent forward, move your arms out from your thighs.'],
     ['pull-8', 'Curls', 'One arm at a time, left first. Elbow at your side, palm up, lower slowly. Same reps on the right as on the left.'],
     ['pull-9', 'Hammer Curls', 'One arm at a time, left first. Elbow at your side, palm facing in. Same reps on the right as on the left.'],
@@ -106,6 +107,7 @@ const VIDEOS = {
   'pull-4': [{ v: 'OXkux-8AplQ', note: '' }],
   'pull-5': [{ v: 'Wxz45jTsGpU', note: '' }],
   'pull-6': [{ v: '7pE90Lysxss', note: 'Shown with both arms. You do one arm at a time.' }],
+  'pull-11': [{ v: 'Sg7hRIo4GKU', note: '' }],
   'pull-8': [{ v: 'q2AyhuEb-So', note: '' }],
   'pull-9': [{ v: 'yCDJmfP1Tr8', note: '' }],
   'legs-1': [{ v: 'hglQExHCM9Q', note: '' }],
@@ -129,7 +131,8 @@ const SLOTS = { 'legs-1': ['legs-1', 'legs-1p', 'legs-1g'] };
 const VARIANT_LABEL = { 'legs-1': 'Hack Squat', 'legs-1p': 'Leg Press', 'legs-1g': 'Goblet' };
 function slotOf(id) { for (const k in SLOTS) if (SLOTS[k].includes(id)) return k; return id; }
 const COMPOUND = { 'push-1': 1, 'push-2': 1, 'push-7': 1, 'pull-1': 1, 'pull-2': 1, 'pull-3': 1, 'pull-4': 1, 'pull-5': 1, 'legs-1': 1, 'legs-1p': 1, 'legs-1g': 1, 'legs-2': 1 };
-const UNI = { 'pull-2': 1, 'pull-6': 1, 'pull-8': 1, 'pull-9': 1, 'pull-10': 1, 'push-5': 1, 'push-8': 1, 'push-9': 1, 'legs-2': 1 };
+const REP_MAX = { 'pull-11': 15 };
+const UNI = { 'pull-11': 1, 'pull-2': 1, 'pull-6': 1, 'pull-8': 1, 'pull-9': 1, 'pull-10': 1, 'push-5': 1, 'push-8': 1, 'push-9': 1, 'legs-2': 1 };
 const EXTRA_L = { 'pull-2': 1, 'pull-6': 1, 'pull-8': 1, 'pull-9': 1, 'push-5': 1, 'push-8': 1, 'push-9': 1 };
 const EXMAP = {};
 function rebuildExMap() {
@@ -344,14 +347,15 @@ function suggestion(exId) {
   if (!prev || !prev.length) {
     if (all && all.length) return { sets: all.map(p => ({ w: p.w, r: p.r })), first: false, up: false, prev: all };
     const sets = [];
-    for (let i = 0; i < ex.sets; i++) sets.push(ex.mode === 'time' ? { s: 60 } : { w: '', r: 8 });
+    for (let i = 0; i < ex.sets; i++) sets.push(ex.mode === 'time' ? { s: 60 } : { w: '', r: REP_MAX[exId] ? REP_MAX[exId] - 3 : 8 });
     return { sets, first: true, up: false };
   }
   if (ex.mode === 'time') return { sets: prev.map(p => ({ s: p.s })), first: false, up: false, prev: all };
-  const ready = prev.every(p => (p.r || 0) >= 12);
+  const top = REP_MAX[exId] || 12;
+  const ready = prev.every(p => (p.r || 0) >= top);
   if (ready) {
     const w = Math.max.apply(null, prev.map(p => num(p.w))) + 2.5;
-    return { sets: prev.map(() => ({ w: w, r: 8 })), first: false, up: true, prev: all };
+    return { sets: prev.map(() => ({ w: w, r: REP_MAX[exId] ? top - 3 : 8 })), first: false, up: true, prev: all };
   }
   return { sets: prev.map(p => ({ w: p.w, r: p.r })), first: false, up: false, prev: all, prevL: all.filter(p => p.l) };
 }
@@ -893,7 +897,7 @@ function exCard(x, i) {
     '<div class="row"><button class="head grow" data-a="toggle" data-i="' + i + '"><span class="grow"><span class="name" style="display:block">' + esc(ex.name) + (allDone ? ' ✓' : '') + '</span>' + catchupBadge(ex) + '<span class="small muted" style="display:block">' + esc(sub) + '</span></span></button>';
   if (!x.first && !allDone) h += '<button class="btn ' + (x.up ? 'orange' : 'ghost') + '" data-a="same" data-i="' + i + '" style="padding:0 12px;font-size:13px">' + (x.up ? 'Log ' + (x.sets[0].w) + ' kg' : '✓ Same') + '</button>';
   h += '</div>';
-  if (x.up && !allDone) h += '<div class="up">' + icon('up') + 'You hit 12 reps. Go heavier and start again at 8.</div>';
+  if (x.up && !allDone) h += '<div class="up">' + icon('up') + '' + (REP_MAX[x.id] ? 'You hit ' + REP_MAX[x.id] + ' reps. Go a little heavier and start again at ' + (REP_MAX[x.id] - 3) + '.' : 'You hit 12 reps. Go heavier and start again at 8.') + '</div>';
   const ln = !allDone ? lastNoteFor(x.id) : null;
   if (ln) h += '<div class="lastnote"><span class="tiny" style="color:#9DB8FF;font-weight:600">Your note from ' + short(ln.date) + '</span><span>' + esc(ln.text) + '</span></div>';
   if (x.note) h += '<button class="mynote" data-a="exnote" data-i="' + i + '"><span class="tiny muted">Note for next time</span><span>' + esc(x.note) + '</span></button>';
@@ -914,7 +918,7 @@ function exCard(x, i) {
     x.sets.forEach((s, j) => {
       const sel = S.draft.sel && S.draft.sel[0] === i && S.draft.sel[1] === j;
       if (sel) {
-        h += '<div class="editor"><div class="between small soft"><span>' + setLabel(x, j) + '</span><span class="muted">' + (time ? 'seconds' : s.l ? 'extra set, left arm only' : '8 to 12 reps') + '</span></div><div class="row" style="gap:8px">' +
+        h += '<div class="editor"><div class="between small soft"><span>' + setLabel(x, j) + '</span><span class="muted">' + (time ? 'seconds' : s.l ? 'extra set, left arm only' : (REP_MAX[x.id] ? (REP_MAX[x.id] - 3) + ' to ' + REP_MAX[x.id] + ' reps' : '8 to 12 reps')) + '</span></div><div class="row" style="gap:8px">' +
           (time ? stepper('s', s.s, 'sec', 5) : stepper('w', s.w, 'kg', 2.5) + stepper('r', s.r, 'reps', 1)) +
           '</div><button class="btn" data-a="setdone" data-i="' + i + '" data-j="' + j + '">Done: ' + setLabel(x, j) + '</button></div>';
       } else {
@@ -1449,7 +1453,7 @@ async function autoBackup(force) {
 }
 
 /* ---------- Boot ---------- */
-const VERSION = '1.2.4';
+const VERSION = '1.2.5';
 load();
 if (navigator.storage && navigator.storage.persist) { navigator.storage.persist().catch(() => {}); }
 route = location.hash.slice(1) || 'home';
