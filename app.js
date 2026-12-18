@@ -460,7 +460,7 @@ function renderHome() {
   }
 
   html += '<div class="counters">' +
-    '<button class="counter" data-a="yoga"><span class="lbl" style="color:' + ACT.yoga.text + '">' + icon('yoga') + 'Yoga</span><span class="num">' + yS + '<small> ' + (yS === 1 ? 'day' : 'days') + '</small></span><span class="tiny muted">' + (didOn('yoga', t) ? 'Done today' : esc(shortProgram(y)) + ' ' + y.day + '/' + y.length) + '</span></button>' +
+    '<button class="counter" data-a="yoga"><span class="lbl" style="color:' + ACT.yoga.text + '">' + icon('yoga') + 'Yoga</span><span class="num">' + yS + '<small> ' + (yS === 1 ? 'day' : 'days') + '</small></span>' + (didOn('yoga', t) ? '<span class="tiny muted">Done today</span>' : '<span class="tiny" style="color:#FF8A80">Day ' + y.day + ' open today</span>') + '</button>' +
     '<button class="counter" data-a="meditate"><span class="lbl" style="color:#F2D45C">' + icon('meditate') + 'Meditate</span><span class="num">' + mS + '<small> ' + (mS === 1 ? 'day' : 'days') + '</small></span><span class="tiny" style="color:' + (openCount ? '#F2D45C' : '#A3A9B4') + '">' + (openCount === 2 ? '2 open today' : openCount === 1 ? (slots.morning ? 'Evening open' : 'Morning open') : 'Both done') + '</span></button>' +
     '<button class="counter" data-a="abstain"><span class="lbl">' + icon('shield') + '0,0</span>' +
       (smoke == null && alc == null ? '<span class="tiny muted" style="margin-top:4px">Tap to set your start dates</span>' :
@@ -498,7 +498,7 @@ function logButton(k, t, slots) {
     if (l && wk.count >= S.settings.runGoal && diff(t, l.date) > 0) sub = 'Goal done this week';
     if (l && diff(t, l.date) >= 7) sub = 'Last run ' + diff(t, l.date) + ' days ago';
   }
-  else if (k === 'yoga') sub = didOn('yoga', t) ? 'Day ' + Math.max(1, S.settings.yoga.day - 1) + ' done' : 'Day ' + S.settings.yoga.day + ' next';
+  else if (k === 'yoga') sub = didOn('yoga', t) ? 'Day ' + Math.max(1, S.settings.yoga.day - 1) + ' done today' : 'Day ' + S.settings.yoga.day + ' open today';
   else if (k === 'meditate') sub = slots.morning && slots.evening ? 'Both done today' : slots.morning ? 'Evening open' : slots.evening ? 'Morning open' : 'AM and PM open';
   else sub = l ? (l.min ? l.min + ' min ' : '') + rel(l.date) : 'Not logged yet';
   const late = k === 'run' && l && diff(t, l.date) >= 7;
@@ -740,6 +740,13 @@ function draftEx(id) {
   }
   return { id, open: false, up: sug.up, first: sug.first, prevText: sug.prev ? describeSets(sug.prev, ex.mode) : '', sets };
 }
+function catchupBadge(ex) {
+  const mode = S.settings.leftMode;
+  if (ex.extra && ex.mode === 'reps' && mode !== 'off') {
+    return '<span class="catchup"><b>L</b>' + (mode === 'r2l4' ? 'Left 4 sets, right 2' : 'Left one extra set') + '</span><span class="tag">One side at a time, left first</span>';
+  }
+  return ex.uni ? '<span class="tag">One side at a time, left first</span>' : '';
+}
 function setLabel(x, j) {
   const s = x.sets[j];
   if (s.l) { let m = 0; for (let k = 0; k <= j; k++) if (x.sets[k].l) m++; return 'Left +' + m; }
@@ -749,6 +756,12 @@ function setLabel(x, j) {
 function renderGym() {
   const D = S.draft;
   if (!D) { go('home'); return; }
+  D.exercises.forEach((x, k) => {
+    const ex = EXMAP[x.id];
+    if (!ex || !ex.extra || ex.mode !== 'reps' || x.sets.some(st => st.done)) return;
+    const want = S.settings.leftMode === 'r2l4' ? 2 : S.settings.leftMode === 'plus1' ? 1 : 0;
+    if (x.sets.filter(st => st.l).length !== want) { const nx = draftEx(x.id); nx.open = x.open; if (x.note) nx.note = x.note; D.exercises[k] = nx; if (D.sel && D.sel[0] === k) D.sel = null; }
+  });
   const have = new Set(D.exercises.map(x => slotOf(x.id)));
   const list = exList(D.split);
   const missing = list.filter(id => !have.has(slotOf(id)));
@@ -859,7 +872,7 @@ function exCard(x, i) {
   if (time) sub = x.first ? 'Hold for time' : 'Last time: ' + x.prevText;
   if (allDone) sub = 'Today: ' + describeSets(x.sets, ex.mode);
   let h = '<div class="ex' + (x.open ? ' active' : '') + (allDone && !x.open ? ' done' : '') + '">' +
-    '<div class="row"><button class="head grow" data-a="toggle" data-i="' + i + '"><span class="grow"><span class="name" style="display:block">' + esc(ex.name) + (allDone ? ' ✓' : '') + '</span>' + (ex.uni ? '<span class="tag">One side at a time, left first</span>' : '') + '<span class="small muted" style="display:block">' + esc(sub) + '</span></span></button>';
+    '<div class="row"><button class="head grow" data-a="toggle" data-i="' + i + '"><span class="grow"><span class="name" style="display:block">' + esc(ex.name) + (allDone ? ' ✓' : '') + '</span>' + catchupBadge(ex) + '<span class="small muted" style="display:block">' + esc(sub) + '</span></span></button>';
   if (!x.first && !allDone) h += '<button class="btn ' + (x.up ? 'orange' : 'ghost') + '" data-a="same" data-i="' + i + '" style="padding:0 12px;font-size:13px">' + (x.up ? 'Log ' + (x.sets[0].w) + ' kg' : '✓ Same') + '</button>';
   h += '</div>';
   if (x.up && !allDone) h += '<div class="up">' + icon('up') + 'You hit 12 reps. Go heavier and start again at 8.</div>';
@@ -872,6 +885,10 @@ function exCard(x, i) {
     h += '<div class="stack" style="gap:6px"><div class="tiny muted">What does this gym have? Each one keeps its own numbers.</div><div class="seg">' + SLOTS[slot].map(v => '<button data-a="variant" data-i="' + i + '" data-v="' + v + '" aria-pressed="' + (v === x.id) + '" style="font-size:13px">' + VARIANT_LABEL[v] + '</button>').join('') + '</div></div>';
   }
   if (x.open) {
+    if (ex.extra && ex.mode === 'reps' && S.settings.leftMode !== 'off') {
+      const nb = x.sets.filter(st => !st.l).length, nl = x.sets.filter(st => st.l).length;
+      h += '<div class="catchup-box"><b>Left side catch-up</b><span>' + (nb === 1 ? 'Set 1: both arms.' : 'Sets 1 to ' + nb + ': both arms, left first.') + ' Then ' + (nl === 1 ? '1 extra set' : nl + ' extra sets') + ' for the left arm only (Left +1' + (nl > 1 ? ', Left +2' : '') + '). Same weight and reps as the right.</span></div>';
+    }
     h += '<div class="cue">' + esc(ex.cue) + '</div>' + videoLinks(x.id) + '<div class="stack" style="gap:6px">';
     x.sets.forEach((s, j) => {
       const sel = S.draft.sel && S.draft.sel[0] === i && S.draft.sel[1] === j;
@@ -1400,7 +1417,7 @@ async function autoBackup(force) {
 }
 
 /* ---------- Boot ---------- */
-const VERSION = '1.1.6';
+const VERSION = '1.1.8';
 load();
 if (navigator.storage && navigator.storage.persist) { navigator.storage.persist().catch(() => {}); }
 route = location.hash.slice(1) || 'home';

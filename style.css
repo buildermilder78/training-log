@@ -231,3 +231,8 @@ select.text { appearance: none; -webkit-appearance: none; }
 
 .lastnote { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 10px; background: #17202F; font-size: 13px; line-height: 1.4; }
 .mynote { display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 8px 10px; border-radius: 10px; background: #262A31; font-size: 13px; line-height: 1.4; }
+
+.catchup { display: inline-flex; align-items: center; gap: 6px; margin: 4px 6px 2px 0; padding: 3px 10px 3px 3px; border-radius: 999px; background: #F2994A; color: #0F131A; font-size: 12.5px; font-weight: 700; }
+.catchup b { width: 20px; height: 20px; border-radius: 999px; background: #0F131A; color: #F2994A; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; }
+.catchup-box { display: flex; flex-direction: column; gap: 3px; padding: 10px 12px; border-radius: 12px; background: #2B2218; border: 1.5px solid #F2994A; color: #F7B77A; font-size: 13px; line-height: 1.45; }
+.catchup-box b { color: #F2994A; font-size: 14px; }
