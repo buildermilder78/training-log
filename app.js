@@ -56,32 +56,32 @@ function allKinds() { return Object.keys(ACT).concat((S.settings.custom || []).m
 /* ---------- Exercises ---------- */
 const EX = {
   push: [
-    ['push-1', 'Incline Press', 'Press both dumbbells up on the incline bench.'],
-    ['push-2', 'Flat Press', 'Same as the incline press, lying flat.'],
+    ['push-1', 'Incline Press', 'Press both dumbbells up on the incline bench. Keep them level, don\'t let the right side lead.'],
+    ['push-2', 'Flat Press', 'Same as the incline press, lying flat. Both dumbbells at the same height.'],
     ['push-3', 'Flyes', 'Arms slightly bent, open wide, then bring them together over your chest.'],
     ['push-4', 'Press Combo', 'Start at shoulder height, press up, lower in front, press up, back to the side.'],
-    ['push-5', 'Lateral Raises', 'Raise your arms out to the side to shoulder height.'],
+    ['push-5', 'Lateral Raises', 'One arm at a time, left first, free hand on a support. Raise out to the side to shoulder height. Same reps on the right as on the left.'],
     ['push-6', 'Lateral-Front Combo', 'Raise to the side, bring forward, lower, raise again, open out diagonally.'],
     ['push-10', 'Upright Row', 'Dumbbells in front of your thighs, pull up close to your body to chest height. Elbows lead, no higher than your shoulders.'],
     ['push-7', 'Close-Grip Press', 'Lying flat, dumbbells together, elbows close to your body.'],
     ['push-8', 'Skull Crushers', 'Lying down, bend only the elbows, dumbbells beside to just behind your head.'],
-    ['push-9', 'Kickbacks', 'Bent forward, upper arms fixed, extend your forearms back.']
+    ['push-9', 'Kickbacks', 'One arm at a time, left first. Bent forward, upper arm fixed, extend your forearm back. Same reps on the right as on the left.']
   ],
   pull: [
     ['pull-1', 'Romanian Deadlift', 'Hips back, back straight, dumbbells close to your legs.'],
-    ['pull-2', 'One-Arm Row', 'Support yourself, pull the dumbbell towards your hip. Each side.'],
-    ['pull-3', 'Two-Arm Row', 'Bent forward, elbows close, pull back.'],
+    ['pull-2', 'One-Arm Row', 'Left first. Support yourself, pull the dumbbell towards your hip. Same reps on the right as on the left.'],
+    ['pull-3', 'Two-Arm Row', 'Bent forward, elbows close, pull back. Both sides pull evenly, the right shouldn\'t lead.'],
     ['pull-4', 'Wide Row', 'Pull with your elbows further out.'],
     ['pull-5', 'Pullover', 'Lying down, lower one dumbbell behind your head and back over your chest.'],
     ['pull-6', 'Reverse Flyes', 'Bent forward, open almost straight arms to the side.'],
     ['pull-7', 'Arm Openers', 'Slightly bent forward, move your arms out from your thighs.'],
-    ['pull-8', 'Curls', 'Elbows at your sides, palms up.'],
-    ['pull-9', 'Hammer Curls', 'Elbows at your sides, palms facing each other.'],
+    ['pull-8', 'Curls', 'One arm at a time, left first. Elbow at your side, palm up, lower slowly. Same reps on the right as on the left.'],
+    ['pull-9', 'Hammer Curls', 'One arm at a time, left first. Elbow at your side, palm facing in. Same reps on the right as on the left.'],
     ['pull-10', 'Outward Curls', 'Elbows at your sides, forearms turned out.']
   ],
   legs: [
     ['legs-1', 'Squats', 'Feet shoulder-width, back straight, as deep as you can go cleanly.', 4],
-    ['legs-2', 'Bulgarian Split Squats', 'Back foot on the bench, bend the front knee. Each side.', 4],
+    ['legs-2', 'Bulgarian Split Squats', 'Left leg first. Back foot on the bench, bend the front knee. Same reps on the right.', 4],
     ['legs-3', 'Leg Curl', 'Bend your legs against the pad (back of the thighs).'],
     ['legs-4', 'Leg Extension', 'Straighten your legs (front of the thighs).'],
     ['legs-5', 'Calf Raises', 'Stand on an edge, lower your heels, press up.']
@@ -92,10 +92,23 @@ const EX = {
   ]
 };
 const SPLIT_LABEL = { legs: 'Legs', push: 'Push', pull: 'Pull', run: 'Run', core: 'Core' };
+const UNI = { 'pull-2': 1, 'pull-8': 1, 'pull-9': 1, 'push-5': 1, 'push-9': 1, 'legs-2': 1 };
+const EXTRA_L = { 'pull-2': 1, 'pull-8': 1, 'pull-9': 1, 'push-5': 1, 'push-9': 1 };
 const EXMAP = {};
-Object.keys(EX).forEach(split => EX[split].forEach(e => {
-  EXMAP[e[0]] = { id: e[0], name: e[1], cue: e[2], sets: e[3] || 3, mode: e[4] || 'reps', split };
-}));
+function rebuildExMap() {
+  Object.keys(EXMAP).forEach(k => delete EXMAP[k]);
+  const add = (split, e) => { EXMAP[e[0]] = { id: e[0], name: e[1], cue: e[2] || '', sets: e[3] || 3, mode: e[4] || 'reps', split, uni: !!UNI[e[0]], extra: !!EXTRA_L[e[0]], custom: e[0].indexOf('cx-') === 0 }; };
+  Object.keys(EX).forEach(split => EX[split].forEach(e => add(split, e)));
+  let cx = {};
+  try { cx = (S && S.settings && S.settings.customEx) || {}; } catch (e) { cx = {}; }
+  Object.keys(cx).forEach(split => (cx[split] || []).forEach(c => add(split, [c.id, c.name, c.cue, c.sets])));
+}
+rebuildExMap();
+function exList(split) {
+  const base = (EX[split] || []).map(e => e[0]);
+  const cx = ((S.settings.customEx || {})[split] || []).filter(c => !c.hidden).map(c => c.id);
+  return base.concat(cx);
+}
 
 /* ---------- State ---------- */
 const KEY = 'trainingLog.v1';
@@ -137,7 +150,17 @@ function load() {
   S.settings.yoga = Object.assign({}, d.settings.yoga, S.settings.yoga || {});
   S.abstain = Object.assign({}, d.abstain, S.abstain || {});
   ['entries', 'body', 'sleep'].forEach(k => { if (!Array.isArray(S[k])) S[k] = []; });
+  if (S.settings.extraLeft === undefined) S.settings.extraLeft = true;
+  S.settings.customEx = cleanCustomEx(S.settings.customEx);
+  rebuildExMap();
   sanitize(S);
+}
+function cleanCustomEx(cx) {
+  const out = { push: [], pull: [], legs: [] };
+  if (cx && typeof cx === 'object') Object.keys(out).forEach(sp => {
+    out[sp] = (Array.isArray(cx[sp]) ? cx[sp] : []).filter(c => c && /^cx-[\w-]{1,40}$/.test(c.id)).map(c => ({ id: c.id, name: String(c.name || 'Exercise').slice(0, 40), cue: String(c.cue || '').slice(0, 200), sets: [3, 4].includes(Number(c.sets)) ? Number(c.sets) : 3, hidden: !!c.hidden }));
+  });
+  return out;
 }
 /* Clean stored or imported data so a damaged or hostile file cannot inject markup. */
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -152,10 +175,10 @@ function sanitize(D) {
     ['note', 'program', 'style'].forEach(k => { if (e[k] != null) c[k] = str(e[k]); });
     if (e.slot) c.slot = e.slot === 'morning' ? 'morning' : 'evening';
     if (e.split) c.split = ['legs', 'push', 'pull', 'core'].includes(e.split) ? e.split : 'push';
-    if (Array.isArray(e.exercises)) c.exercises = e.exercises.filter(x => x && EXMAP[x.id]).map(x => ({ id: x.id, sets: (x.sets || []).map(s => s.s != null ? { s: n0(s.s) || 0 } : { w: n0(s.w), r: n0(s.r) || 0 }) }));
+    if (Array.isArray(e.exercises)) c.exercises = e.exercises.filter(x => x && EXMAP[x.id]).map(x => ({ id: x.id, sets: (x.sets || []).map(s => s.s != null ? { s: n0(s.s) || 0 } : (s.l ? { w: n0(s.w), r: n0(s.r) || 0, l: 1 } : { w: n0(s.w), r: n0(s.r) || 0 })) }));
     return c;
   });
-  D.body = (D.body || []).filter(b => b && DATE_RE.test(b.date)).map(b => ({ id: okId(b.id), t: n0(b.t) || 0, date: b.date, weight: n0(b.weight), waist: n0(b.waist), arm: n0(b.arm) }));
+  D.body = (D.body || []).filter(b => b && DATE_RE.test(b.date)).map(b => ({ id: okId(b.id), t: n0(b.t) || 0, date: b.date, weight: n0(b.weight), waist: n0(b.waist), arm: n0(b.arm), armL: n0(b.armL), armR: n0(b.armR) }));
   D.sleep = (D.sleep || []).filter(x => x && DATE_RE.test(x.date)).map(x => ({ id: okId(x.id), date: x.date, bed: /^\d{2}:\d{2}$/.test(x.bed) ? x.bed : '21:30', wake: /^\d{2}:\d{2}$/.test(x.wake) ? x.wake : '05:30', hours: n0(x.hours), energy: n0(x.energy) }));
   if (D.abstain) {
     ['smoke', 'alcohol', 'start'].forEach(k => { if (D.abstain[k] && !DATE_RE.test(D.abstain[k])) D.abstain[k] = null; });
@@ -170,6 +193,8 @@ function sanitize(D) {
     ['bed', 'wake'].forEach(k => { if (!/^\d{2}:\d{2}$/.test(st[k] || '')) st[k] = k === 'bed' ? '21:30' : '05:30'; });
     st.custom = (st.custom || []).map(c => ({ id: okKind(c.id), label: str(c.label, 40) })).filter(c => c.id);
     st.pinned = (st.pinned || []).map(okKind).filter(Boolean);
+    st.extraLeft = st.extraLeft !== false;
+    if (st.customEx) st.customEx = cleanCustomEx(st.customEx);
     st.milestones = (st.milestones || []).filter(m => m && /^\d{4}-\d{2}$/.test(m.month)).map(m => ({ month: m.month, label: str(m.label, 20) }));
   }
   return D;
@@ -257,8 +282,10 @@ function lastSetsFor(exId) {
 }
 function suggestion(exId) {
   const ex = EXMAP[exId];
-  const prev = lastSetsFor(exId);
+  const all = lastSetsFor(exId);
+  const prev = all ? all.filter(p => !p.l) : null;
   if (!prev || !prev.length) {
+    if (all && all.length) return { sets: all.map(p => ({ w: p.w, r: p.r })), first: false, up: false, prev: all };
     const sets = [];
     for (let i = 0; i < ex.sets; i++) sets.push(ex.mode === 'time' ? { s: 60 } : { w: '', r: 8 });
     return { sets, first: true, up: false };
@@ -267,12 +294,18 @@ function suggestion(exId) {
   const ready = prev.every(p => (p.r || 0) >= 12);
   if (ready) {
     const w = Math.max.apply(null, prev.map(p => num(p.w))) + 2.5;
-    return { sets: prev.map(() => ({ w: w, r: 8 })), first: false, up: true, prev };
+    return { sets: prev.map(() => ({ w: w, r: 8 })), first: false, up: true, prev: all };
   }
-  return { sets: prev.map(p => ({ w: p.w, r: p.r })), first: false, up: false, prev };
+  return { sets: prev.map(p => ({ w: p.w, r: p.r })), first: false, up: false, prev: all, prevL: all.find(p => p.l) };
 }
-function describeSets(sets, mode) {
-  if (!sets || !sets.length) return '';
+function describeSets(all, mode) {
+  if (!all || !all.length) return '';
+  const extra = all.find(s => s.l);
+  const sets = all.filter(s => !s.l);
+  if (!sets.length) return 'left only';
+  return describeBase(sets, mode) + (extra ? ' + 1 left' : '');
+}
+function describeBase(sets, mode) {
   if (mode === 'time') return sets.length + ' × ' + sets[0].s + ' s';
   const w = sets[0].w, r = sets[0].r;
   const same = sets.every(s => String(s.w) === String(w) && s.r === r);
@@ -635,26 +668,39 @@ function openGymPicker() {
 function startGym(split) {
   if (S.draft && S.draft.split !== split && S.draft.exercises.some(x => x.sets.some(s => s.done))) { go('gym'); toast('Finish or discard your open session first'); return; }
   if (!S.draft || S.draft.split !== split) {
-    S.draft = { split, date: today(), started: Date.now(), sel: null, exercises: EX[split].map(e => draftEx(e[0])) };
+    S.draft = { split, date: today(), started: Date.now(), sel: null, exercises: exList(split).map(id => draftEx(id)) };
     S.draft.exercises[0].open = true;
     save();
   }
   go('gym');
 }
 function draftEx(id) {
+  const ex = EXMAP[id];
   const sug = suggestion(id);
-  return { id, open: false, up: sug.up, first: sug.first, prevText: sug.prev ? describeSets(sug.prev, EXMAP[id].mode) : '', sets: sug.sets.map(s => Object.assign({ done: false }, s)) };
+  const sets = sug.sets.map(s => Object.assign({ done: false }, s));
+  if (ex.extra && ex.mode === 'reps' && S.settings.extraLeft !== false && sets.length) {
+    const base = sug.prevL && !sug.up ? sug.prevL : sets[0];
+    sets.push({ w: base.w, r: base.r, l: 1, done: false });
+  }
+  return { id, open: false, up: sug.up, first: sug.first, prevText: sug.prev ? describeSets(sug.prev, ex.mode) : '', sets };
+}
+function setLabel(x, j) {
+  const s = x.sets[j];
+  if (s.l) return 'Left +1';
+  let n = 0; for (let k = 0; k <= j; k++) if (!x.sets[k].l) n++;
+  return 'Set ' + n;
 }
 function renderGym() {
   const D = S.draft;
   if (!D) { go('home'); return; }
   const have = new Set(D.exercises.map(x => x.id));
-  const missing = (EX[D.split] || []).filter(e => !have.has(e[0]));
+  const list = exList(D.split);
+  const missing = list.filter(id => !have.has(id));
   if (missing.length) {
-    missing.forEach(e => {
-      const pos = EX[D.split].findIndex(z => z[0] === e[0]);
-      const after = pos > 0 ? D.exercises.findIndex(x => x.id === EX[D.split][pos - 1][0]) : -1;
-      D.exercises.splice(after + 1, 0, draftEx(e[0]));
+    missing.forEach(id => {
+      const pos = list.indexOf(id);
+      const after = pos > 0 ? D.exercises.findIndex(x => x.id === list[pos - 1]) : -1;
+      D.exercises.splice(after + 1, 0, draftEx(id));
     });
     D.sel = null; save();
   }
@@ -669,6 +715,7 @@ function renderGym() {
   if (!D.exercises.some(x => EXMAP[x.id].split === 'core')) {
     html += '<button class="btn big quiet" data-a="addcore" style="border:1.5px dashed #3A3F48;background:transparent">' + icon('plus', ' style="width:18px;height:18px"') + 'Add core finisher: abs and plank</button>';
   }
+  if (D.split !== 'core') html += '<button class="btn quiet" data-a="addex" style="background:transparent;color:#C9CDD4">' + icon('plus', ' style="width:18px;height:18px"') + 'Add your own exercise to ' + SPLIT_LABEL[D.split] + '</button>';
   html += '<button class="btn big light" data-a="finish">Finish session</button>' +
     '<button class="btn quiet" data-a="discard" style="background:transparent;color:#8D939E">Discard session</button>' +
     '<div class="tiny muted" style="text-align:center">Saved on your phone as you go, even offline.</div>';
@@ -682,7 +729,7 @@ function exCard(x, i) {
   if (time) sub = x.first ? 'Hold for time' : 'Last time: ' + x.prevText;
   if (allDone) sub = 'Today: ' + describeSets(x.sets, ex.mode);
   let h = '<div class="ex' + (x.open ? ' active' : '') + (allDone && !x.open ? ' done' : '') + '">' +
-    '<div class="row"><button class="head grow" data-a="toggle" data-i="' + i + '"><span class="grow"><span class="name" style="display:block">' + esc(ex.name) + (allDone ? ' ✓' : '') + '</span><span class="small muted">' + esc(sub) + '</span></span></button>';
+    '<div class="row"><button class="head grow" data-a="toggle" data-i="' + i + '"><span class="grow"><span class="name" style="display:block">' + esc(ex.name) + (allDone ? ' ✓' : '') + '</span>' + (ex.uni ? '<span class="tag">One side at a time, left first</span>' : '') + '<span class="small muted" style="display:block">' + esc(sub) + '</span></span></button>';
   if (!x.first && !allDone) h += '<button class="btn ' + (x.up ? 'orange' : 'ghost') + '" data-a="same" data-i="' + i + '" style="padding:0 12px;font-size:13px">' + (x.up ? 'Log ' + (x.sets[0].w) + ' kg' : '✓ Same') + '</button>';
   h += '</div>';
   if (x.up && !allDone) h += '<div class="up">' + icon('up') + 'You hit 12 reps. Go heavier and start again at 8.</div>';
@@ -691,18 +738,19 @@ function exCard(x, i) {
     x.sets.forEach((s, j) => {
       const sel = S.draft.sel && S.draft.sel[0] === i && S.draft.sel[1] === j;
       if (sel) {
-        h += '<div class="editor"><div class="between small soft"><span>Set ' + (j + 1) + '</span><span class="muted">' + (time ? 'seconds' : '8 to 12 reps') + '</span></div><div class="row" style="gap:8px">' +
+        h += '<div class="editor"><div class="between small soft"><span>' + setLabel(x, j) + '</span><span class="muted">' + (time ? 'seconds' : s.l ? 'extra set, left arm only' : '8 to 12 reps') + '</span></div><div class="row" style="gap:8px">' +
           (time ? stepper('s', s.s, 'sec', 5) : stepper('w', s.w, 'kg', 2.5) + stepper('r', s.r, 'reps', 1)) +
-          '</div><button class="btn" data-a="setdone" data-i="' + i + '" data-j="' + j + '">Done with set ' + (j + 1) + '</button></div>';
+          '</div><button class="btn" data-a="setdone" data-i="' + i + '" data-j="' + j + '">Done: ' + setLabel(x, j) + '</button></div>';
       } else {
-        h += '<div class="setrow' + (s.done ? ' done' : '') + '"><span class="small muted">Set ' + (j + 1) + '</span>' +
+        h += '<div class="setrow' + (s.done ? ' done' : '') + '"><span class="small ' + (s.l ? '" style="color:#F7B77A;font-weight:600"' : 'muted"') + '>' + setLabel(x, j) + '</span>' +
           '<button data-a="sel" data-i="' + i + '" data-j="' + j + '" style="text-align:left;font-weight:600;min-height:44px;grid-column:span 2">' +
           (time ? (s.s || 0) + ' s' : (s.w !== '' && s.w != null ? s.w + ' kg' : '– kg') + '&nbsp;&nbsp;× ' + s.r) + '</button>' +
-          '<button class="check" data-a="tick" data-i="' + i + '" data-j="' + j + '" aria-label="' + (s.done ? 'Mark set ' + (j + 1) + ' not done' : 'Mark set ' + (j + 1) + ' done') + '">' + (s.done ? icon('check') : '') + '</button></div>';
+          '<button class="check" data-a="tick" data-i="' + i + '" data-j="' + j + '" aria-label="' + (s.done ? 'Mark ' + setLabel(x, j) + ' not done' : 'Mark ' + setLabel(x, j) + ' done') + '">' + (s.done ? icon('check') : '') + '</button></div>';
       }
     });
     h += '</div><div class="row" style="gap:8px"><button class="btn quiet grow" data-a="addset" data-i="' + i + '" style="font-size:13px">Add set</button>' +
-      (x.sets.length > 1 ? '<button class="btn quiet grow" data-a="rmset" data-i="' + i + '" style="font-size:13px">Remove last set</button>' : '') + '</div>';
+      (x.sets.length > 1 ? '<button class="btn quiet grow" data-a="rmset" data-i="' + i + '" style="font-size:13px">Remove last set</button>' : '') + '</div>' +
+      (ex.custom ? '<button class="btn quiet" data-a="rmex" data-i="' + i + '" style="background:transparent;color:#8D939E;font-size:13px">Remove ' + esc(ex.name) + ' from ' + SPLIT_LABEL[ex.split] + '</button>' : '');
   }
   return h + '</div>';
 }
@@ -749,7 +797,36 @@ handlers.setdone = b => {
   }
   save(); renderGym();
 };
-handlers.addset = b => { const x = S.draft.exercises[+b.dataset.i]; const l = x.sets[x.sets.length - 1]; x.sets.push(Object.assign({}, l, { done: false })); save(); renderGym(); };
+handlers.addset = b => {
+  const x = S.draft.exercises[+b.dataset.i];
+  const base = x.sets.filter(s => !s.l); const l = base[base.length - 1] || x.sets[x.sets.length - 1];
+  const at = x.sets.findIndex(s => s.l);
+  const ns = Object.assign({}, l, { done: false }); delete ns.l;
+  if (at >= 0) x.sets.splice(at, 0, ns); else x.sets.push(ns);
+  S.draft.sel = null; save(); renderGym();
+};
+handlers.addex = () => {
+  const sp = S.draft.split;
+  openSheet('<h2>New exercise for ' + SPLIT_LABEL[sp] + '</h2><label class="field">Name<input class="text" id="exname" autofocus placeholder="e.g. Glute Bridge"></label>' +
+    '<label class="field">Tip (optional)<input class="text" id="excue" placeholder="How to do it well"></label>' +
+    '<div class="stack"><div class="small soft">Sets</div><div class="seg" id="exsets"><button data-a="exs" aria-pressed="true">3</button><button data-a="exs" aria-pressed="false">4</button></div></div>' +
+    '<button class="btn big" data-a="exsave">Add to ' + SPLIT_LABEL[sp] + '</button><div class="tiny muted">It stays in your ' + SPLIT_LABEL[sp] + ' day from now on.</div>', (a, b) => {
+    if (a === 'exs') sheet.querySelectorAll('#exsets button').forEach(y => y.setAttribute('aria-pressed', y === b ? 'true' : 'false'));
+    if (a === 'exsave') {
+      const name = val('#exname').trim(); if (!name) return;
+      const n = Number((sheet.querySelector('#exsets [aria-pressed="true"]') || {}).textContent || 3);
+      const c = { id: 'cx-' + uid(), name: name.slice(0, 40), cue: val('#excue').trim().slice(0, 200), sets: n, hidden: false };
+      S.settings.customEx[sp].push(c); rebuildExMap();
+      S.draft.exercises.push(draftEx(c.id)); save(); closeSheet(); renderGym(); toast(c.name + ' added to ' + SPLIT_LABEL[sp]);
+    }
+  });
+};
+handlers.rmex = b => {
+  const i = +b.dataset.i; const x = S.draft.exercises[i]; const ex = EXMAP[x.id];
+  const c = (S.settings.customEx[ex.split] || []).find(z => z.id === x.id); if (!c) return;
+  c.hidden = true; S.draft.exercises.splice(i, 1); S.draft.sel = null; save(); renderGym();
+  toast(ex.name + ' removed', 'Undo', () => { c.hidden = false; S.draft.exercises.splice(i, 0, x); save(); renderGym(); });
+};
 handlers.rmset = b => { const x = S.draft.exercises[+b.dataset.i]; x.sets.pop(); S.draft.sel = null; save(); renderGym(); };
 handlers.addcore = () => { EX.core.forEach(e => S.draft.exercises.push(draftEx(e[0]))); save(); renderGym(); };
 handlers.discard = () => {
@@ -758,7 +835,7 @@ handlers.discard = () => {
 };
 handlers.finish = () => {
   const D = S.draft;
-  const exercises = D.exercises.map(x => ({ id: x.id, sets: x.sets.filter(s => s.done).map(s => EXMAP[x.id].mode === 'time' ? { s: s.s } : { w: s.w === '' ? '' : num(s.w), r: num(s.r) }) })).filter(x => x.sets.length);
+  const exercises = D.exercises.map(x => ({ id: x.id, sets: x.sets.filter(s => s.done).map(s => EXMAP[x.id].mode === 'time' ? { s: s.s } : Object.assign({ w: s.w === '' ? '' : num(s.w), r: num(s.r) }, s.l ? { l: 1 } : {})) })).filter(x => x.sets.length);
   if (!exercises.length) { toast('Tick at least one set first'); return; }
   const e = { id: uid(), t: Date.now(), type: 'gym', date: D.date, split: D.split, exercises, min: Math.round((Date.now() - D.started) / 60000) };
   S.entries.push(e);
@@ -844,7 +921,7 @@ function renderHistory() {
     if (it.date !== cur) { if (cur) html += '</div>'; cur = it.date; html += '<div class="hday"><div class="small muted" style="padding:6px 2px 0">' + esc(long(it.date)) + '</div>'; }
     let ic, bg, ink, title, sub;
     if (it.kind === 'entry') { const a = act(it.e.type); ic = actIcon(it.e.type); bg = a.color; ink = a.ink; const d = describe(it.e); title = d.title; sub = d.sub; }
-    else if (it.kind === 'body') { ic = 'chart'; bg = '#262A31'; ink = '#F1F2F4'; title = 'Body check-in'; sub = [it.e.weight ? it.e.weight + ' kg' : '', it.e.waist ? 'waist ' + it.e.waist + ' cm' : '', it.e.arm ? 'arm ' + it.e.arm + ' cm' : ''].filter(Boolean).join(', '); }
+    else if (it.kind === 'body') { ic = 'chart'; bg = '#262A31'; ink = '#F1F2F4'; title = 'Body check-in'; sub = [it.e.weight ? it.e.weight + ' kg' : '', bodyText(it.e)].filter(Boolean).join(', '); }
     else if (it.kind === 'sleep') { ic = 'sleep'; bg = '#262A31'; ink = '#F1F2F4'; title = 'Sleep'; sub = it.e.bed + ' to ' + it.e.wake + ', ' + fmtH(it.e.hours) + (it.e.energy ? ', energy ' + it.e.energy + '/5' : ''); }
     else { ic = 'shield'; bg = '#262A31'; ink = '#F1F2F4'; title = it.e.what === 'smoke' ? 'Smoked' : 'Had a drink'; sub = it.e.note || 'Counter restarted'; }
     html += '<div class="hitem"><span class="chip-icon" style="background:' + bg + ';color:' + ink + '">' + icon(ic) + '</span><div class="grow"><div style="font-weight:600">' + esc(title) + '</div>' + (sub ? '<div class="sub">' + esc(sub) + '</div>' : '') + '</div>' +
@@ -943,12 +1020,12 @@ function renderProgress() {
 
   // Body
   const bodyW = S.body.filter(b => b.weight).sort((a, b) => a.date < b.date ? -1 : 1);
-  const bodyM = S.body.filter(b => b.waist || b.arm).sort((a, b) => a.date < b.date ? -1 : 1);
+  const bodyM = S.body.filter(b => b.waist || b.arm || b.armL || b.armR).sort((a, b) => a.date < b.date ? -1 : 1);
   const lw = bodyW[bodyW.length - 1]; const lm = bodyM[bodyM.length - 1];
   html += '<div class="card"><div class="between"><h2>Body</h2><span class="small muted">' + (lw ? 'Weighed ' + (bodyW.length === 1 ? 'once, ' : bodyW.length + ' times, last ') + short(lw.date) : 'No weigh-ins yet') + '</span></div>' +
     (lw ? '<div class="row" style="align-items:baseline;gap:8px"><span class="cond" style="font-size:40px;line-height:1">' + lw.weight + '<span class="muted" style="font-size:14px;font-weight:500;font-stretch:100%"> kg</span></span><span class="small soft">No goal weight set</span></div>' : '') +
     (bodyW.length >= 2 ? lineChart(bodyW.map(b => ({ x: b.date, y: b.weight })), 'kg') : '') +
-    '<div class="small muted" style="line-height:1.4">' + (lm ? 'Last check-in ' + short(lm.date) + ': ' + [lm.waist ? 'waist ' + lm.waist + ' cm' : '', lm.arm ? 'arm ' + lm.arm + ' cm' : ''].filter(Boolean).join(', ') + '.' : 'While you build muscle, waist and strength say more than the scale.') + '</div>' +
+    '<div class="small muted" style="line-height:1.4">' + (lm ? 'Last check-in ' + short(lm.date) + ': ' + bodyText(lm) + '.' + (lm.armL && lm.armR ? ' Arm difference ' + Math.round(Math.abs(lm.armR - lm.armL) * 10) / 10 + ' cm' + (lm.armR > lm.armL ? ', right bigger.' : lm.armL > lm.armR ? ', left bigger.' : '.') : '') : 'While you build muscle, waist and strength say more than the scale.') + '</div>' +
     '<div class="row" style="gap:8px"><button class="btn ghost grow" data-a="weigh">Add weight</button><button class="btn ghost grow" data-a="measure">Measure</button></div></div>';
 
   // Strength
@@ -968,6 +1045,9 @@ function renderProgress() {
   html += '</div>';
   view.innerHTML = html;
   const sel2 = document.getElementById('exsel'); if (sel2) sel2.onchange = () => { strengthSel = sel2.value; renderProgress(); };
+}
+function bodyText(b) {
+  return [b.waist ? 'waist ' + b.waist + ' cm' : '', b.armL ? 'left arm ' + b.armL + ' cm' : '', b.armR ? 'right arm ' + b.armR + ' cm' : '', b.arm ? 'arm ' + b.arm + ' cm' : ''].filter(Boolean).join(', ');
 }
 function lineChart(pts, unit) {
   const W = 320, H = 130, pl = 34, pr = 10, pt = 10, pb = 22;
@@ -991,9 +1071,12 @@ handlers.weigh = () => {
   });
 };
 handlers.measure = () => {
-  openSheet('<h2>Monthly check-in</h2><div class="small muted">Measure at the same spot each time: waist at the navel, arm at the widest point, relaxed.</div><div class="row"><label class="field grow">Waist (cm)<input class="text" id="bwa" inputmode="decimal" autofocus></label><label class="field grow">Arm (cm)<input class="text" id="bar" inputmode="decimal"></label></div>' + dateField('bmd') + '<button class="btn big" data-a="msave">Save</button>', a => {
-    if (a !== 'msave') return; const wa = num(val('#bwa')), ar = num(val('#bar')); if (!wa && !ar) return;
-    S.body.push({ id: uid(), t: Date.now(), date: val('#bmd') || today(), waist: wa || null, arm: ar || null }); save(); closeSheet(); render(); toast('Check-in saved');
+  openSheet('<h2>Monthly check-in</h2><div class="small muted">Same spot each time: waist at the navel, upper arm at the widest point, relaxed. Measure both arms.</div>' +
+    '<label class="field">Waist (cm)<input class="text" id="bwa" inputmode="decimal" autofocus></label>' +
+    '<div class="row"><label class="field grow">Left arm (cm)<input class="text" id="barl" inputmode="decimal"></label><label class="field grow">Right arm (cm)<input class="text" id="barr" inputmode="decimal"></label></div>' +
+    dateField('bmd') + '<button class="btn big" data-a="msave">Save</button>', a => {
+    if (a !== 'msave') return; const wa = num(val('#bwa')), al = num(val('#barl')), ar = num(val('#barr')); if (!wa && !al && !ar) return;
+    S.body.push({ id: uid(), t: Date.now(), date: val('#bmd') || today(), waist: wa || null, armL: al || null, armR: ar || null }); save(); closeSheet(); render(); toast('Check-in saved');
   });
 };
 
@@ -1012,6 +1095,8 @@ function renderSettings() {
     '<div class="row" style="gap:8px"><button class="btn quiet grow" data-a="ghsave">Save</button><button class="btn grow" data-a="ghnow">Back up now</button></div></div></details></div>';
   html += '<div class="card"><h2>Buttons on Today</h2><div class="small muted">Switch on what you do where you are right now. Everything else stays under More.</div>' +
     allKinds().map(k => '<div class="toggle-row"><span class="chip-icon" style="background:' + act(k).color + ';color:' + act(k).ink + '">' + icon(actIcon(k)) + '</span><span class="grow">' + esc(act(k).label) + '</span><button class="switch" role="switch" aria-checked="' + st.pinned.includes(k) + '" aria-label="' + esc(act(k).label) + ' on Today" data-a="pin" data-k="' + esc(k) + '"></button></div>').join('') + '</div>';
+  html += '<div class="card"><div class="toggle-row" style="min-height:0"><h2 class="grow">Left side catch-up</h2><button class="switch" role="switch" aria-checked="' + (st.extraLeft !== false) + '" aria-label="Extra set for the left side" data-a="extraleft"></button></div>' +
+    '<div class="small muted" style="line-height:1.45">One extra set for your left arm on One-Arm Row, Curls, Hammer Curls, Lateral Raises and Kickbacks. Switch it off once both sides are even.</div></div>';
   html += '<div class="card"><h2>Runs per week</h2><div class="seg">' + [1, 2, 3].map(n => '<button data-a="rgoal" data-n="' + n + '" aria-pressed="' + (st.runGoal === n) + '">' + n + '</button>').join('') + '</div></div>';
   html += '<div class="card"><h2>Sleep</h2><div class="row"><label class="field grow">Bedtime<input class="text" type="time" id="setbed" value="' + esc(st.bed) + '"></label><label class="field grow">Wake up<input class="text" type="time" id="setwake" value="' + esc(st.wake) + '"></label></div></div>';
   html += '<div class="card"><h2>Gym cycle</h2><div class="small muted">Tap the session that comes next. The cycle continues from there.</div><div class="seg" style="grid-auto-flow:row;grid-template-columns:repeat(3,1fr)">' + st.cycle.map((c, i) => '<button data-a="setnext" data-i="' + i + '" aria-pressed="' + (i === st.cycleIndex % st.cycle.length) + '">' + (i + 1) + '. ' + SPLIT_LABEL[c] + '</button>').join('') + '</div></div>';
@@ -1021,6 +1106,7 @@ function renderSettings() {
   document.getElementById('importfile').onchange = e => { const f = e.target.files[0]; if (f) importFile(f); };
 }
 handlers.pin = b => { const k = b.dataset.k; const p = S.settings.pinned; const i = p.indexOf(k); if (i >= 0) p.splice(i, 1); else p.push(k); save(); renderSettings(); };
+handlers.extraleft = () => { S.settings.extraLeft = S.settings.extraLeft === false; save(); renderSettings(); toast(S.settings.extraLeft ? 'Extra left set on' : 'Extra left set off'); };
 handlers.rgoal = b => { S.settings.runGoal = +b.dataset.n; save(); renderSettings(); };
 handlers.bevery = b => { S.settings.backup.every = +b.dataset.n; save(); renderSettings(); };
 handlers.setnext = b => { const i = +b.dataset.i; S.settings.cycleIndex = i; save(); renderSettings(); const c = S.settings.cycle; toast('Next: ' + [0, 1, 2].map(k => SPLIT_LABEL[c[(i + k) % c.length]]).join(', ')); };
@@ -1062,6 +1148,11 @@ function importFile(f) {
     try {
       const obj = JSON.parse(r.result);
       if (!obj || obj.app !== 'training-log' || !obj.data) throw new Error('format');
+      if (obj.data.settings && obj.data.settings.customEx) {
+        const inc = cleanCustomEx(obj.data.settings.customEx);
+        Object.keys(inc).forEach(sp => inc[sp].forEach(c => { if (!S.settings.customEx[sp].some(z => z.id === c.id)) S.settings.customEx[sp].push(c); }));
+        rebuildExMap();
+      }
       const res = merge(sanitize(obj.data)); save(); render();
       toast('Imported: ' + res + ' new entries');
     } catch (e) { toast('This file is not a Training Log backup.'); }
@@ -1117,7 +1208,7 @@ async function autoBackup(force) {
 }
 
 /* ---------- Boot ---------- */
-const VERSION = '1.0.8';
+const VERSION = '1.0.9';
 load();
 if (navigator.storage && navigator.storage.persist) { navigator.storage.persist().catch(() => {}); }
 route = location.hash.slice(1) || 'home';
