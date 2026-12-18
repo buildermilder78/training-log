@@ -781,7 +781,12 @@ function renderGym() {
   let html = '<div class="row"><button class="iconbtn" data-a="home" aria-label="Back">' + icon('back') + '</button><div class="grow"><h1>' + SPLIT_LABEL[D.split] + '</h1><div class="small muted">' + doneEx + ' of ' + D.exercises.length + ' done</div></div>' +
     '<div style="text-align:right"><div class="cond" id="elapsed" style="font-size:26px;line-height:1">' + (D.firstAt ? clock(Date.now() - D.firstAt) : '0:00') + '</div><div class="tiny muted">' + (D.firstAt ? 'workout time' : 'starts with set 1') + '</div></div></div>' +
     '<div id="restbar" class="restbar" hidden></div>';
-  if (D.split === 'legs') html += '<div class="card" style="padding:10px 14px;gap:2px"><div style="font-weight:600;font-size:14px">Warm-up</div><div class="small muted">2 × 15 glute bridges, no weight. Wakes up your glutes before the heavy sets.</div></div>';
+  const WARM = {
+    push: ['Arm circles, 20 forwards and 20 backwards', '10 push-ups against a wall or bench', '1 easy set of Incline Press with about half your weight, 12 reps'],
+    pull: ['Arm circles, 20 forwards and 20 backwards', '10 hip hinges without weight, hands on your hips', '1 easy set of Two-Arm Row with about half your weight, 12 reps'],
+    legs: ['2 × 15 glute bridges, no weight', '10 slow bodyweight squats', '10 leg swings per leg, forwards and sideways']
+  };
+  if (WARM[D.split]) html += '<div class="card" style="padding:10px 14px;gap:4px"><div class="between"><span style="font-weight:600;font-size:14px">Warm-up</span><span class="tiny muted">about 5 min, keep it light</span></div>' + WARM[D.split].map(w => '<div class="small muted">• ' + esc(w) + '</div>').join('') + '</div>';
   D.exercises.forEach((x, i) => { html += exCard(x, i); });
   if (!D.exercises.some(x => EXMAP[x.id].split === 'core')) {
     html += '<button class="btn big quiet" data-a="addcore" style="border:1.5px dashed #3A3F48;background:transparent">' + icon('plus', ' style="width:18px;height:18px"') + 'Add core finisher: abs and plank</button>';
@@ -1077,6 +1082,7 @@ function renderRun() {
       '<div class="hitem" style="min-height:44px"><span class="soft grow">' + short(r.date) + '</span><span style="font-weight:600">' + (r.km ? r.km + ' km' + (r.sec ? ' in ' + mmss(r.sec) : '') : (r.sec ? mmss(r.sec) + ' min' : (r.min ? r.min + ' min' : ''))) + '</span><span class="small muted">' + (r.km && r.sec ? mmss(r.sec / r.km) + ' /km' : '') + '</span></div>').join('') + '</div>';
   }
   html += '<button class="btn big orange" data-a="saverun">Save run</button>';
+  html = html.replace('<div class="card">', '<div class="card" style="padding:10px 14px;gap:4px"><div class="between"><span style="font-weight:600;font-size:14px">Warm-up</span><span class="tiny muted">about 5 min</span></div><div class="small muted">• Walk briskly for 3 minutes</div><div class="small muted">• 10 leg swings per leg, 10 calf raises</div><div class="small muted">• Start the first kilometre extra slow</div></div><div class="card">');
   view.innerHTML = html;
   updatePace();
 }
@@ -1424,7 +1430,7 @@ async function autoBackup(force) {
 }
 
 /* ---------- Boot ---------- */
-const VERSION = '1.2.1';
+const VERSION = '1.2.2';
 load();
 if (navigator.storage && navigator.storage.persist) { navigator.storage.persist().catch(() => {}); }
 route = location.hash.slice(1) || 'home';
