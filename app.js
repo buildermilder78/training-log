@@ -80,7 +80,7 @@ const EX = {
     ['pull-10', 'Outward Curls', 'Elbows at your sides, forearms turned out.']
   ],
   legs: [
-    ['legs-1', 'Squats', 'Feet shoulder-width, back straight, as deep as you can go cleanly.', 4],
+    ['legs-1', 'Hack Squat', 'Back and shoulders against the pads, feet shoulder-width in the middle of the platform. Go as deep as your knees allow without pain, push through your whole foot.', 4],
     ['legs-2', 'Bulgarian Split Squats', 'Left leg first. Back foot on the bench, bend the front knee. Same reps on the right.', 4],
     ['legs-3', 'Leg Curl', 'Bend your legs against the pad (back of the thighs).'],
     ['legs-4', 'Leg Extension', 'Straighten your legs (front of the thighs).'],
@@ -108,6 +108,9 @@ const VIDEOS = {
   'pull-6': [{ v: '7pE90Lysxss', note: 'Shown with both arms. You do one arm at a time.' }],
   'pull-8': [{ v: 'q2AyhuEb-So', note: '' }],
   'pull-9': [{ v: 'yCDJmfP1Tr8', note: '' }],
+  'legs-1': [{ v: 'hglQExHCM9Q', note: '' }],
+  'legs-1p': [{ v: 'eaJby2JaKIA', note: '' }],
+  'legs-1g': [{ v: 'Xjo_fY9Hl9w', note: '' }],
   'legs-2': [{ v: 'JXhNbz4QCMU', note: '' }],
   'legs-3': [{ v: 'S367qaHeYWU', note: 'Shows the lying and the seated machine.' }],
   'legs-4': [{ v: 'ECt7bZ9zc4c', note: '' }],
@@ -115,6 +118,16 @@ const VIDEOS = {
   'core-2': [{ v: 'mwlp75MS6Rg', note: '' }]
 };
 const SPLIT_LABEL = { legs: 'Legs', push: 'Push', pull: 'Pull', run: 'Run', core: 'Core' };
+/* Exercises with variants for different gyms: one slot, one chosen variant, each tracked on its own. */
+const VARIANT_EX = {
+  legs: [
+    ['legs-1p', 'Leg Press', 'Back and hips flat on the seat, feet shoulder-width in the middle of the platform. Lower until your knees are at about 90 degrees, hips stay down. Don\'t lock your knees at the top.', 4],
+    ['legs-1g', 'Goblet Squat', 'Hold one dumbbell upright at your chest. Feet shoulder-width, chest up, sit down between your heels as deep as you can go cleanly.', 4]
+  ]
+};
+const SLOTS = { 'legs-1': ['legs-1', 'legs-1p', 'legs-1g'] };
+const VARIANT_LABEL = { 'legs-1': 'Hack Squat', 'legs-1p': 'Leg Press', 'legs-1g': 'Goblet' };
+function slotOf(id) { for (const k in SLOTS) if (SLOTS[k].includes(id)) return k; return id; }
 const UNI = { 'pull-2': 1, 'pull-6': 1, 'pull-8': 1, 'pull-9': 1, 'push-5': 1, 'push-9': 1, 'legs-2': 1 };
 const EXTRA_L = { 'pull-2': 1, 'pull-6': 1, 'pull-8': 1, 'pull-9': 1, 'push-5': 1, 'push-9': 1 };
 const EXMAP = {};
@@ -122,13 +135,15 @@ function rebuildExMap() {
   Object.keys(EXMAP).forEach(k => delete EXMAP[k]);
   const add = (split, e) => { EXMAP[e[0]] = { id: e[0], name: e[1], cue: e[2] || '', sets: e[3] || 3, mode: e[4] || 'reps', split, uni: !!UNI[e[0]], extra: !!EXTRA_L[e[0]], custom: e[0].indexOf('cx-') === 0 }; };
   Object.keys(EX).forEach(split => EX[split].forEach(e => add(split, e)));
+  Object.keys(VARIANT_EX).forEach(split => VARIANT_EX[split].forEach(e => add(split, e)));
   let cx = {};
   try { cx = (S && S.settings && S.settings.customEx) || {}; } catch (e) { cx = {}; }
   Object.keys(cx).forEach(split => (cx[split] || []).forEach(c => add(split, [c.id, c.name, c.cue, c.sets])));
 }
 rebuildExMap();
 function exList(split) {
-  const base = (EX[split] || []).map(e => e[0]);
+  const ch = S.settings.variants || {};
+  const base = (EX[split] || []).map(e => SLOTS[e[0]] && SLOTS[e[0]].includes(ch[e[0]]) ? ch[e[0]] : e[0]);
   const cx = ((S.settings.customEx || {})[split] || []).filter(c => !c.hidden).map(c => c.id);
   return base.concat(cx);
 }
@@ -218,6 +233,7 @@ function sanitize(D) {
     st.pinned = (st.pinned || []).map(okKind).filter(Boolean);
     if (!['off', 'plus1', 'r2l4'].includes(st.leftMode)) st.leftMode = st.extraLeft === false ? 'off' : 'r2l4';
     if (st.customEx) st.customEx = cleanCustomEx(st.customEx);
+    const vr = {}; Object.keys(st.variants || {}).forEach(k => { if (SLOTS[k] && SLOTS[k].includes(st.variants[k])) vr[k] = st.variants[k]; }); st.variants = vr;
     const vids = {}; Object.keys(st.videos || {}).forEach(k => { const u = String(st.videos[k] || ''); if (/^[\w-]{1,44}$/.test(k) && /^https:\/\/[^\s"'<>]{1,500}$/.test(u)) vids[k] = u; }); st.videos = vids;
     st.milestones = (st.milestones || []).filter(m => m && /^\d{4}-\d{2}$/.test(m.month)).map(m => ({ month: m.month, label: str(m.label, 20) }));
   }
@@ -722,13 +738,13 @@ function setLabel(x, j) {
 function renderGym() {
   const D = S.draft;
   if (!D) { go('home'); return; }
-  const have = new Set(D.exercises.map(x => x.id));
+  const have = new Set(D.exercises.map(x => slotOf(x.id)));
   const list = exList(D.split);
-  const missing = list.filter(id => !have.has(id));
+  const missing = list.filter(id => !have.has(slotOf(id)));
   if (missing.length) {
     missing.forEach(id => {
       const pos = list.indexOf(id);
-      const after = pos > 0 ? D.exercises.findIndex(x => x.id === list[pos - 1]) : -1;
+      const after = pos > 0 ? D.exercises.findIndex(x => slotOf(x.id) === slotOf(list[pos - 1])) : -1;
       D.exercises.splice(after + 1, 0, draftEx(id));
     });
     D.sel = null; save();
@@ -762,6 +778,10 @@ function exCard(x, i) {
   if (!x.first && !allDone) h += '<button class="btn ' + (x.up ? 'orange' : 'ghost') + '" data-a="same" data-i="' + i + '" style="padding:0 12px;font-size:13px">' + (x.up ? 'Log ' + (x.sets[0].w) + ' kg' : '✓ Same') + '</button>';
   h += '</div>';
   if (x.up && !allDone) h += '<div class="up">' + icon('up') + 'You hit 12 reps. Go heavier and start again at 8.</div>';
+  const slot = slotOf(x.id);
+  if (SLOTS[slot] && x.open && !x.sets.some(s => s.done)) {
+    h += '<div class="stack" style="gap:6px"><div class="tiny muted">What does this gym have? Each one keeps its own numbers.</div><div class="seg">' + SLOTS[slot].map(v => '<button data-a="variant" data-i="' + i + '" data-v="' + v + '" aria-pressed="' + (v === x.id) + '" style="font-size:13px">' + VARIANT_LABEL[v] + '</button>').join('') + '</div></div>';
+  }
   if (x.open) {
     h += '<div class="cue">' + esc(ex.cue) + '</div>' + videoLinks(x.id) + '<div class="stack" style="gap:6px">';
     x.sets.forEach((s, j) => {
@@ -857,6 +877,12 @@ handlers.addset = b => {
   const ns = Object.assign({}, l, { done: false }); delete ns.l;
   if (at >= 0) x.sets.splice(at, 0, ns); else x.sets.push(ns);
   S.draft.sel = null; save(); renderGym();
+};
+handlers.variant = b => {
+  const i = +b.dataset.i, v = b.dataset.v; const x = S.draft.exercises[i];
+  if (x.id === v || x.sets.some(s => s.done)) return;
+  S.settings.variants = S.settings.variants || {}; S.settings.variants[slotOf(v)] = v;
+  const nx = draftEx(v); nx.open = true; S.draft.exercises[i] = nx; S.draft.sel = null; save(); renderGym();
 };
 handlers.addex = () => {
   const sp = S.draft.split;
@@ -1261,7 +1287,7 @@ async function autoBackup(force) {
 }
 
 /* ---------- Boot ---------- */
-const VERSION = '1.1.1';
+const VERSION = '1.1.2';
 load();
 if (navigator.storage && navigator.storage.persist) { navigator.storage.persist().catch(() => {}); }
 route = location.hash.slice(1) || 'home';
