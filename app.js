@@ -234,7 +234,7 @@ function sanitize(D) {
     st.runGoal = Math.min(7, Math.max(1, n0(st.runGoal) || 1));
     st.cycleIndex = Math.max(0, Math.floor(n0(st.cycleIndex) || 0));
     if (st.yoga) { st.yoga.program = str(st.yoga.program, 80); st.yoga.length = Math.max(1, n0(st.yoga.length) || 30); st.yoga.day = Math.max(1, n0(st.yoga.day) || 1); }
-    if (st.backup) st.backup.every = n0(st.backup.every) === 7 ? 7 : 14;
+    if (st.backup) st.backup.every = [1, 7, 14].includes(n0(st.backup.every)) ? n0(st.backup.every) : 14;
     ['bed', 'wake'].forEach(k => { if (!/^\d{2}:\d{2}$/.test(st[k] || '')) st[k] = k === 'bed' ? '21:30' : '05:30'; });
     st.custom = (st.custom || []).map(c => ({ id: okKind(c.id), label: str(c.label, 40) })).filter(c => c.id);
     st.pinned = (st.pinned || []).map(okKind).filter(Boolean);
@@ -1066,6 +1066,7 @@ handlers.finish = () => {
   S.entries.push(e);
   advanceCycle(D.split);
   S.draft = null; save(); go('home'); toast(SPLIT_LABEL[e.split] + ' session saved');
+  setTimeout(() => autoBackup('after'), 800);
 };
 function advanceCycle(kind) {
   const c = S.settings.cycle; const n = c.length;
@@ -1118,7 +1119,7 @@ handlers.saverun = () => {
   const e = { id: uid(), t: Date.now(), type: 'run', date: val('#rdate') || today(), km: km || null, sec: sec || null, note: val('#rnote') || '' };
   S.entries.push(e);
   if (S.settings.cycle[S.settings.cycleIndex % S.settings.cycle.length] === 'run') advanceCycle('run');
-  save(); go('home'); toast('Run saved', 'Undo', () => { S.entries = S.entries.filter(x => x.id !== e.id); save(); render(); });
+  save(); go('home'); setTimeout(() => autoBackup('after'), 8000); toast('Run saved', 'Undo', () => { S.entries = S.entries.filter(x => x.id !== e.id); save(); render(); });
 };
 
 /* ---------- History ---------- */
@@ -1312,7 +1313,7 @@ function renderSettings() {
   const st = S.settings; const b = st.backup;
   let html = '<div class="row"><button class="iconbtn" data-a="home" aria-label="Back">' + icon('back') + '</button><h1 class="grow">Settings</h1></div>';
   html += '<div class="card"><h2>Backup</h2><div class="small muted" style="line-height:1.45">Your data lives only on this phone. ' + (b.lastExport || b.lastAuto ? 'Last backup: ' + short((b.lastAuto && (!b.lastExport || b.lastAuto > b.lastExport)) ? b.lastAuto : b.lastExport) + '.' : 'No backup yet.') + '</div>' +
-    '<div class="stack"><div class="small soft">Remind me every</div><div class="seg">' + [7, 14].map(n => '<button data-a="bevery" data-n="' + n + '" aria-pressed="' + (b.every === n) + '">' + n + ' days</button>').join('') + '</div></div>' +
+    '<div class="stack"><div class="small soft">Back up every</div><div class="seg">' + [1, 7, 14].map(n => '<button data-a="bevery" data-n="' + n + '" aria-pressed="' + (b.every === n) + '">' + (n === 1 ? 'Day' : n + ' days') + '</button>').join('') + '</div><div class="tiny muted">With GitHub backup on, the app also saves a copy after every workout and run.</div></div>' +
     '<button class="btn big" data-a="export">Export backup file</button><div class="tiny muted">On iPhone choose "Save to Files", then Google Drive.</div>' +
     '<label class="btn big quiet" style="cursor:pointer">Import backup file<input type="file" id="importfile" accept="application/json,.json" hidden></label>' +
     '<details open><summary class="small soft" style="min-height:44px;display:flex;align-items:center">Automatic backup to a private GitHub repo</summary><div class="stack">' +
@@ -1429,15 +1430,17 @@ async function ghPut(repo, token, path, content, message) {
 }
 async function autoBackup(force) {
   const b = S.settings.backup;
+  const after = force === 'after';
+  if (after) { if (!b.repo || !b.token || !navigator.onLine) return false; force = false; }
   if (!b.repo || !b.token) { if (force) toast(!b.repo && !b.token ? 'Type the repo name and paste the token first' : !b.repo ? 'Type the repo name first, e.g. yourname/training-log-data' : 'Paste the token first'); return false; }
   if (!/^[\w.-]+\/[\w.-]+$/.test(b.repo)) { if (force) toast('Repo must look like owner/name'); return false; }
   if (!navigator.onLine) { if (force) toast('No internet right now'); return false; }
-  if (!force && b.lastAuto && diff(today(), b.lastAuto.slice(0, 10)) < b.every) return false;
+  if (!force && !after && b.lastAuto && diff(today(), b.lastAuto.slice(0, 10)) < b.every) return false;
   try {
     const json = JSON.stringify(snapshot(), null, 1);
     await ghPut(b.repo, b.token, 'backups/latest.json', json, 'Backup ' + today());
     await ghPut(b.repo, b.token, 'backups/' + today() + '.json', json, 'Backup ' + today());
-    b.lastAuto = today(); save(); toast('Backed up to GitHub'); if (route === 'home') render();
+    b.lastAuto = today(); save(); if (!after) toast('Backed up to GitHub'); if (route === 'home') render();
     return true;
   } catch (e) {
     toast(String(e.message).includes('401') || String(e.message).includes('403') ? 'GitHub backup failed: check your token.' : 'GitHub backup failed. Will try again next time.');
@@ -1446,7 +1449,7 @@ async function autoBackup(force) {
 }
 
 /* ---------- Boot ---------- */
-const VERSION = '1.2.3';
+const VERSION = '1.2.4';
 load();
 if (navigator.storage && navigator.storage.persist) { navigator.storage.persist().catch(() => {}); }
 route = location.hash.slice(1) || 'home';
