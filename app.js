@@ -778,8 +778,8 @@ function renderGym() {
     if (oi >= 0) { const sj = D.exercises[oi].sets.findIndex(s => !s.done); if (sj >= 0) D.sel = [oi, sj]; }
   }
   const doneEx = D.exercises.filter(x => x.sets.length && x.sets.every(s => s.done)).length;
-  const mins = Math.max(0, Math.round((Date.now() - D.started) / 60000));
-  let html = '<div class="row"><button class="iconbtn" data-a="home" aria-label="Back">' + icon('back') + '</button><div class="grow"><h1>' + SPLIT_LABEL[D.split] + '</h1><div class="small muted">' + doneEx + ' of ' + D.exercises.length + ' done, ' + mins + ' min in</div></div></div>' +
+  let html = '<div class="row"><button class="iconbtn" data-a="home" aria-label="Back">' + icon('back') + '</button><div class="grow"><h1>' + SPLIT_LABEL[D.split] + '</h1><div class="small muted">' + doneEx + ' of ' + D.exercises.length + ' done</div></div>' +
+    '<div style="text-align:right"><div class="cond" id="elapsed" style="font-size:26px;line-height:1">' + (D.firstAt ? clock(Date.now() - D.firstAt) : '0:00') + '</div><div class="tiny muted">' + (D.firstAt ? 'workout time' : 'starts with set 1') + '</div></div></div>' +
     '<div id="restbar" class="restbar" hidden></div>';
   D.exercises.forEach((x, i) => { html += exCard(x, i); });
   if (!D.exercises.some(x => EXMAP[x.id].split === 'core')) {
@@ -832,12 +832,17 @@ async function updateWakeLock() {
   } catch (e) { wakeLock = null; }
 }
 document.addEventListener('visibilitychange', updateWakeLock);
+function clock(ms) { const sec = Math.max(0, Math.floor(ms / 1000)); const h = Math.floor(sec / 3600), m = Math.floor(sec / 60) % 60, s2 = sec % 60; return (h ? h + ':' + pad(m) : m) + ':' + pad(s2); }
+function markActive() { const now = Date.now(); if (!S.draft.firstAt) S.draft.firstAt = now; S.draft.lastAt = now; }
 function startRest(exId) {
   unlockAudio();
+  markActive();
   const sec = COMPOUND[exId] ? S.settings.rest.big : S.settings.rest.small;
   S.draft.rest = { end: Date.now() + sec * 1000, total: sec, beeped: false };
 }
 function tickRest() {
+  const el = document.getElementById('elapsed');
+  if (el && S.draft && S.draft.firstAt) el.textContent = clock(Date.now() - S.draft.firstAt);
   const bar = document.getElementById('restbar');
   if (!bar) return;
   const R = route === 'gym' && S.draft && S.draft.rest;
@@ -1034,7 +1039,8 @@ handlers.finish = () => {
   delete D.rest;
   const exercises = D.exercises.map(x => Object.assign({ id: x.id, sets: x.sets.filter(s => s.done).map(s => EXMAP[x.id].mode === 'time' ? { s: s.s } : Object.assign({ w: s.w === '' ? '' : num(s.w), r: num(s.r) }, s.l ? { l: 1 } : {})) }, x.note ? { note: x.note } : {})).filter(x => x.sets.length || x.note);
   if (!exercises.length) { toast('Tick at least one set first'); return; }
-  const e = { id: uid(), t: Date.now(), type: 'gym', date: D.date, split: D.split, exercises, min: Math.round((Date.now() - D.started) / 60000) };
+  const end = D.lastAt ? D.lastAt + 60000 : Date.now();
+  const e = { id: uid(), t: Date.now(), type: 'gym', date: D.date, split: D.split, exercises, min: Math.max(1, Math.round((end - (D.firstAt || D.started)) / 60000)) };
   S.entries.push(e);
   advanceCycle(D.split);
   S.draft = null; save(); go('home'); toast(SPLIT_LABEL[e.split] + ' session saved');
@@ -1417,7 +1423,7 @@ async function autoBackup(force) {
 }
 
 /* ---------- Boot ---------- */
-const VERSION = '1.1.9';
+const VERSION = '1.2.0';
 load();
 if (navigator.storage && navigator.storage.persist) { navigator.storage.persist().catch(() => {}); }
 route = location.hash.slice(1) || 'home';
