@@ -91,6 +91,29 @@ const EX = {
     ['core-2', 'Plank', 'Straight body, steady tension.', 3, 'time']
   ]
 };
+const VIDEOS = {
+  'push-1': [{ v: 'hChjZQhX1Ls', note: '' }],
+  'push-2': [{ v: 'sTYWWaunX8o', note: '' }],
+  'push-3': [{ v: 'QENKPHhQVi4', note: '' }],
+  'push-5': [{ v: 'dxXxwOx9b3U', note: '' }],
+  'push-10': [{ v: 'CgAdfBs9JfA', note: 'Stop at chest height, as in your tip.' }],
+  'push-7': [{ v: 'cefsgoFQNNA', note: '' }],
+  'push-8': [{ v: 'jO2Jl9eZpXk', note: '' }],
+  'push-9': [{ v: 'AbOUz070DC4', note: '' }],
+  'pull-1': [{ v: 'hQgFixeXdZo', note: '' }],
+  'pull-2': [{ v: 'W22YYKssrJg', note: '' }, { v: 'b80Ek9clN98', note: 'Alternative: chest down on an incline bench' }],
+  'pull-3': [{ v: '--gDUDFKx6Q', note: '' }],
+  'pull-4': [{ v: 'OXkux-8AplQ', note: '' }],
+  'pull-5': [{ v: 'Wxz45jTsGpU', note: '' }],
+  'pull-6': [{ v: '7pE90Lysxss', note: 'Shown with both arms. You do one arm at a time.' }],
+  'pull-8': [{ v: 'q2AyhuEb-So', note: '' }],
+  'pull-9': [{ v: 'yCDJmfP1Tr8', note: '' }],
+  'legs-2': [{ v: 'JXhNbz4QCMU', note: '' }],
+  'legs-3': [{ v: 'S367qaHeYWU', note: 'Shows the lying and the seated machine.' }],
+  'legs-4': [{ v: 'ECt7bZ9zc4c', note: '' }],
+  'legs-5': [{ v: 'LeCepiMzTMI', note: '' }],
+  'core-2': [{ v: 'mwlp75MS6Rg', note: '' }]
+};
 const SPLIT_LABEL = { legs: 'Legs', push: 'Push', pull: 'Pull', run: 'Run', core: 'Core' };
 const UNI = { 'pull-2': 1, 'pull-6': 1, 'pull-8': 1, 'pull-9': 1, 'push-5': 1, 'push-9': 1, 'legs-2': 1 };
 const EXTRA_L = { 'pull-2': 1, 'pull-6': 1, 'pull-8': 1, 'pull-9': 1, 'push-5': 1, 'push-9': 1 };
@@ -195,6 +218,7 @@ function sanitize(D) {
     st.pinned = (st.pinned || []).map(okKind).filter(Boolean);
     if (!['off', 'plus1', 'r2l4'].includes(st.leftMode)) st.leftMode = st.extraLeft === false ? 'off' : 'r2l4';
     if (st.customEx) st.customEx = cleanCustomEx(st.customEx);
+    const vids = {}; Object.keys(st.videos || {}).forEach(k => { const u = String(st.videos[k] || ''); if (/^[\w-]{1,44}$/.test(k) && /^https:\/\/[^\s"'<>]{1,500}$/.test(u)) vids[k] = u; }); st.videos = vids;
     st.milestones = (st.milestones || []).filter(m => m && /^\d{4}-\d{2}$/.test(m.month)).map(m => ({ month: m.month, label: str(m.label, 20) }));
   }
   return D;
@@ -739,7 +763,7 @@ function exCard(x, i) {
   h += '</div>';
   if (x.up && !allDone) h += '<div class="up">' + icon('up') + 'You hit 12 reps. Go heavier and start again at 8.</div>';
   if (x.open) {
-    h += '<div class="cue">' + esc(ex.cue) + '</div><div class="stack" style="gap:6px">';
+    h += '<div class="cue">' + esc(ex.cue) + '</div>' + videoLinks(x.id) + '<div class="stack" style="gap:6px">';
     x.sets.forEach((s, j) => {
       const sel = S.draft.sel && S.draft.sel[0] === i && S.draft.sel[1] === j;
       if (sel) {
@@ -759,6 +783,30 @@ function exCard(x, i) {
   }
   return h + '</div>';
 }
+function videoLinks(id) {
+  const own = (S.settings.videos || {})[id];
+  const list = own ? [{ url: own, note: 'Your own video' }] : (VIDEOS[id] || []).map(x => ({ url: 'https://www.youtube.com/watch?v=' + x.v, note: x.note }));
+  let h = '<div class="vids">';
+  list.forEach((x, k) => {
+    h += '<a class="vid" href="' + esc(x.url) + '" target="_blank" rel="noopener noreferrer"' + (k ? ' aria-label="Alternative video: ' + esc(x.note) + '"' : '') + '><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>' + (k ? 'Alternative: incline bench' : 'Video') + '</a>' + (x.note && !k ? '<span class="tiny muted" style="flex-basis:100%">' + esc(x.note) + '</span>' : '');
+  });
+  h += '<button class="tiny" data-a="setvid" data-id="' + esc(id) + '" style="color:#8D939E;min-height:32px">' + (own ? 'Change your link' : list.length ? 'Use your own video' : 'Add a video link') + '</button></div>';
+  return h;
+}
+handlers.setvid = b => {
+  const id = b.dataset.id; const own = (S.settings.videos || {})[id] || '';
+  openSheet('<h2>Video for ' + esc(EXMAP[id].name) + '</h2><div class="small muted">Paste a link, for example from YouTube. It replaces the suggested video.</div>' +
+    '<label class="field">Link<input class="text" id="vidurl" value="' + esc(own) + '" placeholder="https://…" autocapitalize="off" autocorrect="off" inputmode="url"></label>' +
+    '<button class="btn big" data-a="vidsave">Save</button>' + (own ? '<button class="btn quiet" data-a="vidclear">Back to the suggested video</button>' : ''), a => {
+    S.settings.videos = S.settings.videos || {};
+    if (a === 'vidsave') {
+      const u = val('#vidurl').trim();
+      if (!/^https:\/\/[^\s"'<>]+$/.test(u)) { toast('Link must start with https://'); return; }
+      S.settings.videos[id] = u; save(); closeSheet(); renderGym(); toast('Video saved');
+    }
+    if (a === 'vidclear') { delete S.settings.videos[id]; save(); closeSheet(); renderGym(); }
+  });
+};
 function stepper(field, value, unit, step) {
   return '<div class="stepper grow"><button data-a="step" data-f="' + field + '" data-d="-' + step + '" aria-label="Less ' + unit + '">−</button>' +
     '<span class="grow" style="display:flex;flex-direction:column;align-items:center"><input inputmode="decimal" data-f="' + field + '" value="' + esc(value == null ? '' : value) + '" placeholder="0" aria-label="' + unit + '"><span class="tiny muted">' + unit + '</span></span>' +
@@ -1213,7 +1261,7 @@ async function autoBackup(force) {
 }
 
 /* ---------- Boot ---------- */
-const VERSION = '1.1.0';
+const VERSION = '1.1.1';
 load();
 if (navigator.storage && navigator.storage.persist) { navigator.storage.persist().catch(() => {}); }
 route = location.hash.slice(1) || 'home';
