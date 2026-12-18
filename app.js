@@ -128,6 +128,7 @@ const VARIANT_EX = {
 const SLOTS = { 'legs-1': ['legs-1', 'legs-1p', 'legs-1g'] };
 const VARIANT_LABEL = { 'legs-1': 'Hack Squat', 'legs-1p': 'Leg Press', 'legs-1g': 'Goblet' };
 function slotOf(id) { for (const k in SLOTS) if (SLOTS[k].includes(id)) return k; return id; }
+const COMPOUND = { 'push-1': 1, 'push-2': 1, 'push-7': 1, 'pull-1': 1, 'pull-2': 1, 'pull-3': 1, 'pull-4': 1, 'pull-5': 1, 'legs-1': 1, 'legs-1p': 1, 'legs-1g': 1, 'legs-2': 1 };
 const UNI = { 'pull-2': 1, 'pull-6': 1, 'pull-8': 1, 'pull-9': 1, 'push-5': 1, 'push-9': 1, 'legs-2': 1 };
 const EXTRA_L = { 'pull-2': 1, 'pull-6': 1, 'pull-8': 1, 'pull-9': 1, 'push-5': 1, 'push-9': 1 };
 const EXMAP = {};
@@ -167,6 +168,7 @@ function defaults() {
         { month: '2027-08', label: 'Yoga TT' }
       ],
       backup: { every: 14, lastExport: null, lastAuto: null, repo: '', token: '' },
+      rest: { big: 120, small: 90, sound: true },
       custom: []
     },
     abstain: { smoke: null, alcohol: null, start: null, slips: [] },
@@ -186,6 +188,7 @@ function load() {
   S.settings = Object.assign({}, d.settings, S.settings || {});
   S.settings.backup = Object.assign({}, d.settings.backup, S.settings.backup || {});
   S.settings.yoga = Object.assign({}, d.settings.yoga, S.settings.yoga || {});
+  S.settings.rest = Object.assign({}, d.settings.rest, S.settings.rest || {});
   S.abstain = Object.assign({}, d.abstain, S.abstain || {});
   ['entries', 'body', 'sleep'].forEach(k => { if (!Array.isArray(S[k])) S[k] = []; });
   if (!['off', 'plus1', 'r2l4'].includes(S.settings.leftMode)) S.settings.leftMode = S.settings.extraLeft === false ? 'off' : 'r2l4';
@@ -233,6 +236,7 @@ function sanitize(D) {
     st.pinned = (st.pinned || []).map(okKind).filter(Boolean);
     if (!['off', 'plus1', 'r2l4'].includes(st.leftMode)) st.leftMode = st.extraLeft === false ? 'off' : 'r2l4';
     if (st.customEx) st.customEx = cleanCustomEx(st.customEx);
+    if (st.rest) { st.rest = { big: [90, 120, 180].includes(Number(st.rest.big)) ? Number(st.rest.big) : 120, small: [60, 90, 120].includes(Number(st.rest.small)) ? Number(st.rest.small) : 90, sound: st.rest.sound !== false }; }
     const vr = {}; Object.keys(st.variants || {}).forEach(k => { if (SLOTS[k] && SLOTS[k].includes(st.variants[k])) vr[k] = st.variants[k]; }); st.variants = vr;
     const vids = {}; Object.keys(st.videos || {}).forEach(k => { const u = String(st.videos[k] || ''); if (/^[\w-]{1,44}$/.test(k) && /^https:\/\/[^\s"'<>]{1,500}$/.test(u)) vids[k] = u; }); st.videos = vids;
     st.milestones = (st.milestones || []).filter(m => m && /^\d{4}-\d{2}$/.test(m.month)).map(m => ({ month: m.month, label: str(m.label, 20) }));
@@ -755,7 +759,8 @@ function renderGym() {
   }
   const doneEx = D.exercises.filter(x => x.sets.length && x.sets.every(s => s.done)).length;
   const mins = Math.max(0, Math.round((Date.now() - D.started) / 60000));
-  let html = '<div class="row"><button class="iconbtn" data-a="home" aria-label="Back">' + icon('back') + '</button><div class="grow"><h1>' + SPLIT_LABEL[D.split] + '</h1><div class="small muted">' + doneEx + ' of ' + D.exercises.length + ' done, ' + mins + ' min in</div></div></div>';
+  let html = '<div class="row"><button class="iconbtn" data-a="home" aria-label="Back">' + icon('back') + '</button><div class="grow"><h1>' + SPLIT_LABEL[D.split] + '</h1><div class="small muted">' + doneEx + ' of ' + D.exercises.length + ' done, ' + mins + ' min in</div></div></div>' +
+    '<div id="restbar" class="restbar" hidden></div>';
   D.exercises.forEach((x, i) => { html += exCard(x, i); });
   if (!D.exercises.some(x => EXMAP[x.id].split === 'core')) {
     html += '<button class="btn big quiet" data-a="addcore" style="border:1.5px dashed #3A3F48;background:transparent">' + icon('plus', ' style="width:18px;height:18px"') + 'Add core finisher: abs and plank</button>';
@@ -765,7 +770,57 @@ function renderGym() {
     '<button class="btn quiet" data-a="discard" style="background:transparent;color:#8D939E">Discard session</button>' +
     '<div class="tiny muted" style="text-align:center">Saved on your phone as you go, even offline.</div>';
   view.innerHTML = html;
+  tickRest();
 }
+/* ---------- Rest timer ---------- */
+let audioCtx = null;
+function unlockAudio() {
+  try { if (!audioCtx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) audioCtx = new AC(); } if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume(); } catch (e) { audioCtx = null; }
+}
+function beep() {
+  if (!S.settings.rest.sound || !audioCtx) return;
+  try {
+    [0, 0.25].forEach(t => {
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.frequency.value = 880; o.connect(g); g.connect(audioCtx.destination);
+      const at = audioCtx.currentTime + t; g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.3, at + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.18);
+      o.start(at); o.stop(at + 0.2);
+    });
+  } catch (e) { /* no sound */ }
+  if (navigator.vibrate) navigator.vibrate([150, 80, 150]);
+}
+function startRest(exId) {
+  unlockAudio();
+  const sec = COMPOUND[exId] ? S.settings.rest.big : S.settings.rest.small;
+  S.draft.rest = { end: Date.now() + sec * 1000, total: sec, beeped: false };
+}
+function tickRest() {
+  const bar = document.getElementById('restbar');
+  if (!bar) return;
+  const R = route === 'gym' && S.draft && S.draft.rest;
+  if (!R) { bar.hidden = true; return; }
+  const left = Math.ceil((R.end - Date.now()) / 1000);
+  bar.hidden = false;
+  if (left > 0) {
+    const pct = Math.max(0, Math.min(100, Math.round((1 - left / R.total) * 100)));
+    const html = '<div class="row" style="gap:8px"><div class="grow"><div class="small soft">Rest</div><div class="cond" style="font-size:30px;line-height:1">' + mmss(left) + '</div></div>' +
+      '<button class="btn quiet" data-a="restadj" data-d="-15" style="padding:0 12px">−15 s</button><button class="btn quiet" data-a="restadj" data-d="15" style="padding:0 12px">+15 s</button><button class="btn quiet" data-a="restskip" style="padding:0 12px">Skip</button></div>' +
+      '<div class="restprog"><span style="width:' + pct + '%"></span></div>';
+    if (bar.dataset.mode !== 'run' || bar.dataset.left !== String(left)) { bar.innerHTML = html; bar.dataset.mode = 'run'; bar.dataset.left = String(left); }
+    bar.classList.remove('over');
+  } else {
+    if (!R.beeped) { R.beeped = true; save(); if (!document.hidden) beep(); }
+    if (bar.dataset.mode !== 'over') {
+      bar.innerHTML = '<div class="row" style="gap:8px"><div class="grow" style="font-weight:700;font-size:17px">Rest over. Next set.</div><button class="btn" data-a="restskip" style="padding:0 14px">OK</button></div>';
+      bar.dataset.mode = 'over';
+    }
+    bar.classList.add('over');
+    if (left < -60) { delete S.draft.rest; save(); bar.hidden = true; }
+  }
+}
+setInterval(tickRest, 500);
+handlers.restadj = b => { const R = S.draft && S.draft.rest; if (!R) return; const d = Number(b.dataset.d) * 1000; R.end = Math.max(Date.now() + 1000, R.end + d); R.total = Math.max(R.total, Math.ceil((R.end - Date.now()) / 1000)); save(); document.getElementById('restbar').dataset.mode = ''; tickRest(); };
+handlers.restskip = () => { if (S.draft) { delete S.draft.rest; save(); } tickRest(); };
 function exCard(x, i) {
   const ex = EXMAP[x.id];
   const allDone = x.sets.length && x.sets.every(s => s.done);
@@ -844,11 +899,12 @@ handlers.toggle = b => { const i = +b.dataset.i; const x = S.draft.exercises[i];
 handlers.same = b => {
   const x = S.draft.exercises[+b.dataset.i];
   x.sets.forEach(s => { s.done = true; }); x.open = false;
+  startRest(x.id);
   const nx = S.draft.exercises.find(y => !y.sets.every(s => s.done)); S.draft.exercises.forEach(y => { y.open = y === nx; });
   S.draft.sel = null; save(); renderGym();
 };
 handlers.sel = b => { S.draft.sel = [+b.dataset.i, +b.dataset.j]; save(); renderGym(); };
-handlers.tick = b => { const s = S.draft.exercises[+b.dataset.i].sets[+b.dataset.j]; s.done = !s.done; save(); renderGym(); };
+handlers.tick = b => { const x = S.draft.exercises[+b.dataset.i]; const s = x.sets[+b.dataset.j]; s.done = !s.done; if (s.done) startRest(x.id); save(); renderGym(); };
 handlers.step = b => {
   const s = selSet(); if (!s) return;
   const f = b.dataset.f, d = Number(b.dataset.d);
@@ -859,6 +915,7 @@ handlers.step = b => {
 handlers.setdone = b => {
   const i = +b.dataset.i, j = +b.dataset.j; const x = S.draft.exercises[i];
   x.sets[j].done = true;
+  startRest(x.id);
   const nj = x.sets.findIndex(s => !s.done);
   if (nj >= 0) {
     if (x.first) { x.sets[nj].w = x.sets[j].w; x.sets[nj].r = x.sets[j].r; if (x.sets[j].s) x.sets[nj].s = x.sets[j].s; }
@@ -914,6 +971,7 @@ handlers.discard = () => {
 };
 handlers.finish = () => {
   const D = S.draft;
+  delete D.rest;
   const exercises = D.exercises.map(x => ({ id: x.id, sets: x.sets.filter(s => s.done).map(s => EXMAP[x.id].mode === 'time' ? { s: s.s } : Object.assign({ w: s.w === '' ? '' : num(s.w), r: num(s.r) }, s.l ? { l: 1 } : {})) })).filter(x => x.sets.length);
   if (!exercises.length) { toast('Tick at least one set first'); return; }
   const e = { id: uid(), t: Date.now(), type: 'gym', date: D.date, split: D.split, exercises, min: Math.round((Date.now() - D.started) / 60000) };
@@ -1176,6 +1234,10 @@ function renderSettings() {
     allKinds().map(k => '<div class="toggle-row"><span class="chip-icon" style="background:' + act(k).color + ';color:' + act(k).ink + '">' + icon(actIcon(k)) + '</span><span class="grow">' + esc(act(k).label) + '</span><button class="switch" role="switch" aria-checked="' + st.pinned.includes(k) + '" aria-label="' + esc(act(k).label) + ' on Today" data-a="pin" data-k="' + esc(k) + '"></button></div>').join('') + '</div>';
   html += '<div class="card"><h2>Left side catch-up</h2><div class="small muted" style="line-height:1.45">More sets for your left side on One-Arm Row, Reverse Flyes, Curls, Hammer Curls, Lateral Raises and Kickbacks. Same weight and reps on both sides.</div>' +
     '<div class="seg">' + [['off', 'Off'], ['plus1', '+1 left'], ['r2l4', 'Right 2, left 4']].map(o => '<button data-a="leftmode" data-m="' + o[0] + '" aria-pressed="' + (st.leftMode === o[0]) + '">' + o[1] + '</button>').join('') + '</div></div>';
+  html += '<div class="card"><h2>Rest between sets</h2><div class="small muted" style="line-height:1.45">Starts by itself when you finish a set.</div>' +
+    '<div class="stack"><div class="small soft">Big exercises (presses, rows, squats, deadlifts)</div><div class="seg">' + [90, 120, 180].map(n => '<button data-a="restset" data-k="big" data-n="' + n + '" aria-pressed="' + (st.rest.big === n) + '">' + mmss(n) + '</button>').join('') + '</div></div>' +
+    '<div class="stack"><div class="small soft">Small exercises (curls, raises, machines)</div><div class="seg">' + [60, 90, 120].map(n => '<button data-a="restset" data-k="small" data-n="' + n + '" aria-pressed="' + (st.rest.small === n) + '">' + mmss(n) + '</button>').join('') + '</div></div>' +
+    '<div class="toggle-row"><span class="grow">Sound when the rest is over</span><button class="switch" role="switch" aria-checked="' + (st.rest.sound !== false) + '" aria-label="Sound when the rest is over" data-a="restsound"></button></div></div>';
   html += '<div class="card"><h2>Runs per week</h2><div class="seg">' + [1, 2, 3].map(n => '<button data-a="rgoal" data-n="' + n + '" aria-pressed="' + (st.runGoal === n) + '">' + n + '</button>').join('') + '</div></div>';
   html += '<div class="card"><h2>Sleep</h2><div class="row"><label class="field grow">Bedtime<input class="text" type="time" id="setbed" value="' + esc(st.bed) + '"></label><label class="field grow">Wake up<input class="text" type="time" id="setwake" value="' + esc(st.wake) + '"></label></div></div>';
   html += '<div class="card"><h2>Gym cycle</h2><div class="small muted">Tap the session that comes next. The cycle continues from there.</div><div class="seg" style="grid-auto-flow:row;grid-template-columns:repeat(3,1fr)">' + st.cycle.map((c, i) => '<button data-a="setnext" data-i="' + i + '" aria-pressed="' + (i === st.cycleIndex % st.cycle.length) + '">' + (i + 1) + '. ' + SPLIT_LABEL[c] + '</button>').join('') + '</div></div>';
@@ -1186,6 +1248,8 @@ function renderSettings() {
 }
 handlers.pin = b => { const k = b.dataset.k; const p = S.settings.pinned; const i = p.indexOf(k); if (i >= 0) p.splice(i, 1); else p.push(k); save(); renderSettings(); };
 handlers.leftmode = b => { S.settings.leftMode = b.dataset.m; save(); renderSettings(); toast(b.dataset.m === 'off' ? 'Same sets on both sides' : b.dataset.m === 'plus1' ? 'One extra set for the left' : 'Right 2 sets, left 4'); };
+handlers.restset = b => { S.settings.rest[b.dataset.k] = +b.dataset.n; save(); renderSettings(); };
+handlers.restsound = () => { S.settings.rest.sound = S.settings.rest.sound === false; save(); renderSettings(); };
 handlers.rgoal = b => { S.settings.runGoal = +b.dataset.n; save(); renderSettings(); };
 handlers.bevery = b => { S.settings.backup.every = +b.dataset.n; save(); renderSettings(); };
 handlers.setnext = b => { const i = +b.dataset.i; S.settings.cycleIndex = i; save(); renderSettings(); const c = S.settings.cycle; toast('Next: ' + [0, 1, 2].map(k => SPLIT_LABEL[c[(i + k) % c.length]]).join(', ')); };
@@ -1287,7 +1351,7 @@ async function autoBackup(force) {
 }
 
 /* ---------- Boot ---------- */
-const VERSION = '1.1.2';
+const VERSION = '1.1.3';
 load();
 if (navigator.storage && navigator.storage.persist) { navigator.storage.persist().catch(() => {}); }
 route = location.hash.slice(1) || 'home';

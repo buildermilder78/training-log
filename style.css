@@ -221,3 +221,9 @@ select.text { appearance: none; -webkit-appearance: none; }
 .vids { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 .vid { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border-radius: 999px; background: #262A31; color: #F1F2F4; font-size: 13px; font-weight: 600; text-decoration: none; }
 .vid svg { width: 14px; height: 14px; }
+
+.restbar { position: sticky; top: calc(var(--safe-top) + 6px); z-index: 5; background: #1F2A3D; border-radius: 16px; padding: 10px 10px 10px 14px; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 6px 20px rgba(0,0,0,0.35); }
+.restbar.over { background: #4F8EF7; color: #0F131A; }
+.restbar.over .btn { background: #0F131A; color: #F1F2F4; }
+.restprog { height: 6px; border-radius: 999px; background: #2E333B; overflow: hidden; }
+.restprog span { display: block; height: 100%; background: #9DB8FF; border-radius: 999px; }
