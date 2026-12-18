@@ -227,3 +227,6 @@ select.text { appearance: none; -webkit-appearance: none; }
 .restbar.over .btn { background: #0F131A; color: #F1F2F4; }
 .restprog { height: 6px; border-radius: 999px; background: #2E333B; overflow: hidden; }
 .restprog span { display: block; height: 100%; background: #9DB8FF; border-radius: 999px; }
+
+.lastnote { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 10px; background: #17202F; font-size: 13px; line-height: 1.4; }
+.mynote { display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 8px 10px; border-radius: 10px; background: #262A31; font-size: 13px; line-height: 1.4; }

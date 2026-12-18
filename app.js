@@ -216,7 +216,7 @@ function sanitize(D) {
     ['note', 'program', 'style'].forEach(k => { if (e[k] != null) c[k] = str(e[k]); });
     if (e.slot) c.slot = e.slot === 'morning' ? 'morning' : 'evening';
     if (e.split) c.split = ['legs', 'push', 'pull', 'core'].includes(e.split) ? e.split : 'push';
-    if (Array.isArray(e.exercises)) c.exercises = e.exercises.filter(x => x && EXMAP[x.id]).map(x => ({ id: x.id, sets: (x.sets || []).map(s => s.s != null ? { s: n0(s.s) || 0 } : (s.l ? { w: n0(s.w), r: n0(s.r) || 0, l: 1 } : { w: n0(s.w), r: n0(s.r) || 0 })) }));
+    if (Array.isArray(e.exercises)) c.exercises = e.exercises.filter(x => x && EXMAP[x.id]).map(x => ({ id: x.id, sets: (x.sets || []).map(s => s.s != null ? { s: n0(s.s) || 0 } : (s.l ? { w: n0(s.w), r: n0(s.r) || 0, l: 1 } : { w: n0(s.w), r: n0(s.r) || 0 })), note: x.note ? str(x.note, 300) : undefined }));
     return c;
   });
   D.body = (D.body || []).filter(b => b && DATE_RE.test(b.date)).map(b => ({ id: okId(b.id), t: n0(b.t) || 0, date: b.date, weight: n0(b.weight), waist: n0(b.waist), arm: n0(b.arm), armL: n0(b.armL), armR: n0(b.armR) }));
@@ -319,10 +319,16 @@ function medSlots(date) {
 function abstainDays(which) { const since = S.abstain[which]; return since ? Math.max(0, diff(today(), since)) : null; }
 
 function lastSetsFor(exId) {
-  const gyms = S.entries.filter(e => e.type === 'gym' && (e.exercises || []).some(x => x.id === exId))
+  const gyms = S.entries.filter(e => e.type === 'gym' && (e.exercises || []).some(x => x.id === exId && (x.sets || []).length))
     .sort((a, b) => (a.date + (a.t || 0)) < (b.date + (b.t || 0)) ? 1 : -1);
   if (!gyms.length) return null;
-  return gyms[0].exercises.find(x => x.id === exId).sets;
+  return gyms[0].exercises.find(x => x.id === exId && (x.sets || []).length).sets;
+}
+function lastNoteFor(exId) {
+  const gyms = S.entries.filter(e => e.type === 'gym' && (e.exercises || []).some(x => x.id === exId && x.note))
+    .sort((a, b) => (a.date + (a.t || 0)) < (b.date + (b.t || 0)) ? 1 : -1);
+  if (!gyms.length) return null;
+  return { date: gyms[0].date, text: gyms[0].exercises.find(x => x.id === exId && x.note).note };
 }
 function suggestion(exId) {
   const ex = EXMAP[exId];
@@ -857,6 +863,10 @@ function exCard(x, i) {
   if (!x.first && !allDone) h += '<button class="btn ' + (x.up ? 'orange' : 'ghost') + '" data-a="same" data-i="' + i + '" style="padding:0 12px;font-size:13px">' + (x.up ? 'Log ' + (x.sets[0].w) + ' kg' : '✓ Same') + '</button>';
   h += '</div>';
   if (x.up && !allDone) h += '<div class="up">' + icon('up') + 'You hit 12 reps. Go heavier and start again at 8.</div>';
+  const ln = !allDone ? lastNoteFor(x.id) : null;
+  if (ln) h += '<div class="lastnote"><span class="tiny" style="color:#9DB8FF;font-weight:600">Your note from ' + short(ln.date) + '</span><span>' + esc(ln.text) + '</span></div>';
+  if (x.note) h += '<button class="mynote" data-a="exnote" data-i="' + i + '"><span class="tiny muted">Note for next time</span><span>' + esc(x.note) + '</span></button>';
+  else if (allDone || x.open) h += '<button class="tiny" data-a="exnote" data-i="' + i + '" style="align-self:flex-start;color:#9DB8FF;font-weight:600;min-height:36px">+ Note for next time</button>';
   const slot = slotOf(x.id);
   if (SLOTS[slot] && x.open && !x.sets.some(s => s.done)) {
     h += '<div class="stack" style="gap:6px"><div class="tiny muted">What does this gym have? Each one keeps its own numbers.</div><div class="seg">' + SLOTS[slot].map(v => '<button data-a="variant" data-i="' + i + '" data-v="' + v + '" aria-pressed="' + (v === x.id) + '" style="font-size:13px">' + VARIANT_LABEL[v] + '</button>').join('') + '</div></div>';
@@ -959,6 +969,15 @@ handlers.addset = b => {
   if (at >= 0) x.sets.splice(at, 0, ns); else x.sets.push(ns);
   S.draft.sel = null; save(); renderGym();
 };
+handlers.exnote = b => {
+  const i = +b.dataset.i; const x = S.draft.exercises[i];
+  openSheet('<h2>Note: ' + esc(EXMAP[x.id].name) + '</h2><div class="small muted">You will see it next time you do this exercise. Tap the mic on your keyboard to dictate.</div>' +
+    '<textarea class="text" id="exnotetext" maxlength="300" autofocus placeholder="e.g. Left shoulder felt tight, try 1 kg less">' + esc(x.note || '') + '</textarea>' +
+    '<button class="btn big" data-a="exnotesave">Save note</button>' + (x.note ? '<button class="btn quiet" data-a="exnotedel">Delete note</button>' : ''), a => {
+    if (a === 'exnotesave') { x.note = val('#exnotetext').trim().slice(0, 300); if (!x.note) delete x.note; save(); closeSheet(); renderGym(); }
+    if (a === 'exnotedel') { delete x.note; save(); closeSheet(); renderGym(); }
+  });
+};
 handlers.variant = b => {
   const i = +b.dataset.i, v = b.dataset.v; const x = S.draft.exercises[i];
   if (x.id === v || x.sets.some(s => s.done)) return;
@@ -996,7 +1015,7 @@ handlers.discard = () => {
 handlers.finish = () => {
   const D = S.draft;
   delete D.rest;
-  const exercises = D.exercises.map(x => ({ id: x.id, sets: x.sets.filter(s => s.done).map(s => EXMAP[x.id].mode === 'time' ? { s: s.s } : Object.assign({ w: s.w === '' ? '' : num(s.w), r: num(s.r) }, s.l ? { l: 1 } : {})) })).filter(x => x.sets.length);
+  const exercises = D.exercises.map(x => Object.assign({ id: x.id, sets: x.sets.filter(s => s.done).map(s => EXMAP[x.id].mode === 'time' ? { s: s.s } : Object.assign({ w: s.w === '' ? '' : num(s.w), r: num(s.r) }, s.l ? { l: 1 } : {})) }, x.note ? { note: x.note } : {})).filter(x => x.sets.length || x.note);
   if (!exercises.length) { toast('Tick at least one set first'); return; }
   const e = { id: uid(), t: Date.now(), type: 'gym', date: D.date, split: D.split, exercises, min: Math.round((Date.now() - D.started) / 60000) };
   S.entries.push(e);
@@ -1061,7 +1080,8 @@ function describe(e) {
   const a = act(e.type);
   if (e.type === 'gym') {
     const n = (e.exercises || []).length;
-    return { title: 'Gym: ' + (SPLIT_LABEL[e.split] || ''), sub: n ? n + ' exercise' + (n > 1 ? 's' : '') + (e.min ? ', ' + e.min + ' min' : '') : 'No sets recorded' };
+    const notes = (e.exercises || []).filter(x => x.note).map(x => (EXMAP[x.id] ? EXMAP[x.id].name : '') + ': ' + x.note);
+    return { title: 'Gym: ' + (SPLIT_LABEL[e.split] || ''), sub: (n ? n + ' exercise' + (n > 1 ? 's' : '') + (e.min ? ', ' + e.min + ' min' : '') : 'No sets recorded') + (notes.length ? '. ' + notes.join('. ') : '') };
   }
   if (e.type === 'run') return { title: 'Run', sub: [e.km ? e.km + ' km' : '', e.sec ? mmss(e.sec) : (e.min ? e.min + ' min' : ''), e.km && e.sec ? mmss(e.sec / e.km) + ' /km' : '', e.note].filter(Boolean).join(', ') };
   if (e.type === 'yoga') return { title: 'Yoga' + (e.day ? ': day ' + e.day : ''), sub: [e.program, e.style, e.min ? e.min + ' min' : '', e.note].filter(Boolean).join(', ') };
@@ -1380,7 +1400,7 @@ async function autoBackup(force) {
 }
 
 /* ---------- Boot ---------- */
-const VERSION = '1.1.4';
+const VERSION = '1.1.5';
 load();
 if (navigator.storage && navigator.storage.persist) { navigator.storage.persist().catch(() => {}); }
 route = location.hash.slice(1) || 'home';
