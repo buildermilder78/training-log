@@ -765,8 +765,12 @@ function setLabel(x, j) {
   return 'Set ' + n;
 }
 function renderGym() {
-  const D = S.draft;
+  let D = S.draft;
   if (!D) { go('home'); return; }
+  if (D.date !== today() && !D.exercises.some(x => x.sets.some(st => st.done))) {
+    D = S.draft = { split: D.split, date: today(), started: Date.now(), sel: null, exercises: exList(D.split).map(id => draftEx(id)) };
+    D.exercises[0].open = true; save();
+  }
   D.exercises.forEach((x, k) => {
     const ex = EXMAP[x.id];
     if (!ex || !ex.extra || ex.mode !== 'reps' || x.sets.some(st => st.done)) return;
@@ -1066,7 +1070,7 @@ handlers.finish = () => {
   const exercises = D.exercises.map(x => Object.assign({ id: x.id, sets: x.sets.filter(s => s.done).map(s => EXMAP[x.id].mode === 'time' ? { s: s.s } : Object.assign({ w: s.w === '' ? '' : num(s.w), r: num(s.r) }, s.l ? { l: 1 } : {})) }, x.note ? { note: x.note } : {})).filter(x => x.sets.length || x.note);
   if (!exercises.length) { toast('Tick at least one set first'); return; }
   const end = D.lastAt ? D.lastAt + 60000 : Date.now();
-  const e = { id: uid(), t: Date.now(), type: 'gym', date: D.date, split: D.split, exercises, min: Math.max(1, Math.round((end - (D.firstAt || D.started)) / 60000)) };
+  const e = { id: uid(), t: Date.now(), type: 'gym', date: D.firstAt ? iso(new Date(D.firstAt)) : today(), split: D.split, exercises, min: Math.max(1, Math.round((end - (D.firstAt || D.started)) / 60000)) };
   S.entries.push(e);
   advanceCycle(D.split);
   S.draft = null; save(); go('home'); toast(SPLIT_LABEL[e.split] + ' session saved');
@@ -1157,11 +1161,23 @@ function renderHistory() {
     else if (it.kind === 'sleep') { ic = 'sleep'; bg = '#262A31'; ink = '#F1F2F4'; title = 'Sleep'; sub = it.e.bed + ' to ' + it.e.wake + ', ' + fmtH(it.e.hours) + (it.e.energy ? ', energy ' + it.e.energy + '/5' : ''); }
     else { ic = 'shield'; bg = '#262A31'; ink = '#F1F2F4'; title = it.e.what === 'smoke' ? 'Smoked' : 'Had a drink'; sub = it.e.note || 'Counter restarted'; }
     html += '<div class="hitem"><span class="chip-icon" style="background:' + bg + ';color:' + ink + '">' + icon(ic) + '</span><div class="grow"><div style="font-weight:600">' + esc(title) + '</div>' + (sub ? '<div class="sub">' + esc(sub) + '</div>' : '') + '</div>' +
+      (it.kind !== 'slip' ? '<button class="btn quiet" style="padding:0 10px;min-height:36px" data-a="hdate" data-k="' + it.kind + '" data-id="' + esc(it.e.id) + '" aria-label="Change date of ' + esc(title) + '">Date</button>' : '') +
       '<button class="iconbtn" style="background:transparent" data-a="del" data-k="' + it.kind + '" data-id="' + esc(it.e.id) + '" aria-label="Delete ' + esc(title) + '">' + icon('trash') + '</button></div>';
   });
   if (cur) html += '</div>';
   view.innerHTML = html;
 }
+handlers.hdate = b => {
+  const k = b.dataset.k, id = b.dataset.id;
+  const arr = k === 'entry' ? S.entries : k === 'body' ? S.body : S.sleep;
+  const it = arr.find(x => x.id === id); if (!it) return;
+  openSheet('<h2>Change date</h2>' + dateField('hdd', it.date) + '<button class="btn big" data-a="hdsave">Save</button>', a => {
+    if (a !== 'hdsave') return;
+    const d = val('#hdd'); if (!DATE_RE.test(d) || d > today()) { toast('Pick a valid date'); return; }
+    const old = it.date; it.date = d; save(); closeSheet(); render();
+    toast('Moved to ' + short(d), 'Undo', () => { it.date = old; save(); render(); });
+  });
+};
 handlers.del = b => {
   const k = b.dataset.k, id = b.dataset.id;
   const coll = k === 'entry' ? 'entries' : k === 'body' ? 'body' : k === 'sleep' ? 'sleep' : null;
@@ -1453,7 +1469,7 @@ async function autoBackup(force) {
 }
 
 /* ---------- Boot ---------- */
-const VERSION = '1.2.6';
+const VERSION = '1.2.7';
 load();
 if (navigator.storage && navigator.storage.persist) { navigator.storage.persist().catch(() => {}); }
 route = location.hash.slice(1) || 'home';
