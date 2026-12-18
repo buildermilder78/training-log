@@ -127,6 +127,39 @@ const VARIANT_EX = {
     ['legs-1g', 'Goblet Squat', 'Hold one dumbbell upright at your chest. Feet shoulder-width, chest up, sit down between your heels as deep as you can go cleanly.', 4]
   ]
 };
+const TEMPO = {
+  'push-1': 'Lower in 3 s to chest level, short pause, press up in 1 s.',
+  'push-2': 'Lower in 3 s to chest level, short pause, press up in 1 s.',
+  'push-3': 'Open slowly in 3 s until you feel a stretch in your chest, close in 1 to 2 s.',
+  'push-4': 'Every move about 1 s and controlled, no swing between the moves.',
+  'push-5': 'Up in 1 s, hold 1 s at the top, down in 3 s.',
+  'push-6': 'Every step about 2 s, slow and controlled, no swing.',
+  'push-10': 'Up in 1 s, down in 2 to 3 s.',
+  'push-7': 'Lower in 2 to 3 s, press up in 1 s.',
+  'push-8': 'Lower in 3 s, press up in 1 s. The elbow stays still.',
+  'push-9': 'Extend in 1 s, squeeze 1 s, back in 2 s.',
+  'pull-1': 'Down in 3 s until you feel a stretch, up in 1 to 2 s by pushing your hips forward.',
+  'pull-2': 'Pull in 1 s, squeeze 1 s at the top, lower in 2 to 3 s.',
+  'pull-3': 'Pull in 1 s, squeeze 1 s at the top, lower in 2 to 3 s.',
+  'pull-4': 'Pull in 1 s, squeeze your shoulder blades 1 s, lower in 2 to 3 s.',
+  'pull-5': 'Lower behind your head in 3 s, bring back in 2 s.',
+  'pull-6': 'Up in 1 s, hold 1 s at the top, down in 3 s.',
+  'pull-11': 'Up in 1 s, hold 1 s at the top, down in 3 s.',
+  'pull-7': 'Open in 1 s, hold 1 s, back in 2 to 3 s.',
+  'pull-8': 'Up in 1 s, squeeze 1 s at the top, down in 3 s.',
+  'pull-9': 'Up in 1 s, down in 2 to 3 s.',
+  'pull-10': 'Up in 1 s, down in 2 to 3 s.',
+  'legs-1': 'Down in 3 s, no bounce at the bottom, push up in 1 to 2 s.',
+  'legs-1p': 'Down in 3 s, no bounce at the bottom, push up in 1 to 2 s.',
+  'legs-1g': 'Down in 3 s, no bounce at the bottom, push up in 1 to 2 s.',
+  'legs-2': 'Down in 3 s, push up in 1 to 2 s.',
+  'legs-3': 'Bend in 1 s, hold 1 s, back in 3 s.',
+  'legs-4': 'Straighten in 1 s, hold 1 s at the top, back in 3 s.',
+  'legs-5': 'Hold 1 to 2 s in the stretch at the bottom, up in 1 s, hold 1 s, down in 2 s.',
+  'core-1': 'Slow and controlled, breathe out on the effort, no swing.',
+  'core-2': 'Breathe calmly, keep the tension the whole time.'
+};
+const TEMPO_DEFAULT = 'Up in 1 s, down in 2 to 3 s, no swing.';
 const SLOTS = { 'legs-1': ['legs-1', 'legs-1p', 'legs-1g'] };
 const VARIANT_LABEL = { 'legs-1': 'Hack Squat', 'legs-1p': 'Leg Press', 'legs-1g': 'Goblet' };
 function slotOf(id) { for (const k in SLOTS) if (SLOTS[k].includes(id)) return k; return id; }
@@ -918,7 +951,7 @@ function exCard(x, i) {
       const nb = x.sets.filter(st => !st.l).length, nl = x.sets.filter(st => st.l).length;
       h += '<div class="catchup-box"><b>Left side catch-up</b><span>' + (nb === 1 ? 'Set 1: both arms.' : 'Sets 1 to ' + nb + ': both arms, left first.') + ' Then ' + (nl === 1 ? '1 extra set' : nl + ' extra sets') + ' for the left arm only (Left +1' + (nl > 1 ? ', Left +2' : '') + '). Same weight and reps as the right.</span></div>';
     }
-    h += '<div class="cue">' + esc(ex.cue) + '</div>' + videoLinks(x.id) + '<div class="stack" style="gap:6px">';
+    h += '<div class="cue">' + esc(ex.cue) + '</div><div class="tempo"><b>Tempo</b> ' + esc(TEMPO[x.id] || TEMPO_DEFAULT) + '</div>' + videoLinks(x.id) + '<div class="stack" style="gap:6px">';
     x.sets.forEach((s, j) => {
       const sel = S.draft.sel && S.draft.sel[0] === i && S.draft.sel[1] === j;
       if (sel) {
@@ -1469,7 +1502,7 @@ async function autoBackup(force) {
 }
 
 /* ---------- Boot ---------- */
-const VERSION = '1.2.7';
+const VERSION = '1.2.8';
 load();
 if (navigator.storage && navigator.storage.persist) { navigator.storage.persist().catch(() => {}); }
 route = location.hash.slice(1) || 'home';
