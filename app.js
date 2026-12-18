@@ -168,7 +168,7 @@ function defaults() {
         { month: '2027-08', label: 'Yoga TT' }
       ],
       backup: { every: 14, lastExport: null, lastAuto: null, repo: '', token: '' },
-      rest: { big: 120, small: 90, sound: true },
+      rest: { big: 120, small: 90, sound: true, tone: 'ding', awake: true },
       custom: []
     },
     abstain: { smoke: null, alcohol: null, start: null, slips: [] },
@@ -236,7 +236,7 @@ function sanitize(D) {
     st.pinned = (st.pinned || []).map(okKind).filter(Boolean);
     if (!['off', 'plus1', 'r2l4'].includes(st.leftMode)) st.leftMode = st.extraLeft === false ? 'off' : 'r2l4';
     if (st.customEx) st.customEx = cleanCustomEx(st.customEx);
-    if (st.rest) { st.rest = { big: [90, 120, 180].includes(Number(st.rest.big)) ? Number(st.rest.big) : 120, small: [60, 90, 120].includes(Number(st.rest.small)) ? Number(st.rest.small) : 90, sound: st.rest.sound !== false }; }
+    if (st.rest) { st.rest = { big: [90, 120, 180].includes(Number(st.rest.big)) ? Number(st.rest.big) : 120, small: [60, 90, 120].includes(Number(st.rest.small)) ? Number(st.rest.small) : 90, sound: st.rest.sound !== false, tone: ['tick', 'ding', 'wood', 'double'].includes(st.rest.tone) ? st.rest.tone : 'ding', awake: st.rest.awake !== false }; }
     const vr = {}; Object.keys(st.variants || {}).forEach(k => { if (SLOTS[k] && SLOTS[k].includes(st.variants[k])) vr[k] = st.variants[k]; }); st.variants = vr;
     const vids = {}; Object.keys(st.videos || {}).forEach(k => { const u = String(st.videos[k] || ''); if (/^[\w-]{1,44}$/.test(k) && /^https:\/\/[^\s"'<>]{1,500}$/.test(u)) vids[k] = u; }); st.videos = vids;
     st.milestones = (st.milestones || []).filter(m => m && /^\d{4}-\d{2}$/.test(m.month)).map(m => ({ month: m.month, label: str(m.label, 20) }));
@@ -402,6 +402,7 @@ tabs.querySelector('[data-tab="progress"]').insertAdjacentHTML('afterbegin', ico
 tabs.addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) go(b.dataset.tab); });
 
 function render() {
+  setTimeout(updateWakeLock, 0);
   const full = ['gym', 'run', 'settings'].includes(route);
   document.body.classList.toggle('no-tabs', full);
   tabs.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-current', b.dataset.tab === route ? 'page' : 'false'));
@@ -775,20 +776,43 @@ function renderGym() {
 /* ---------- Rest timer ---------- */
 let audioCtx = null;
 function unlockAudio() {
+  try { if (navigator.audioSession && navigator.audioSession.type !== 'ambient') navigator.audioSession.type = 'ambient'; } catch (e) { /* not supported */ }
   try { if (!audioCtx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) audioCtx = new AC(); } if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume(); } catch (e) { audioCtx = null; }
 }
-function beep() {
-  if (!S.settings.rest.sound || !audioCtx) return;
+const TONES = {
+  tick:   { label: 'Tick',   notes: [[2000, 0, 0.04, 0.25]], type: 'square' },
+  ding:   { label: 'Ding',   notes: [[1320, 0, 0.35, 0.3]], type: 'sine' },
+  wood:   { label: 'Wood',   notes: [[520, 0, 0.09, 0.45]], type: 'triangle' },
+  double: { label: 'Double', notes: [[880, 0, 0.16, 0.3], [880, 0.25, 0.16, 0.3]], type: 'sine' }
+};
+function playTone(name) {
+  unlockAudio();
+  if (!audioCtx) return;
+  const t = TONES[name] || TONES.ding;
   try {
-    [0, 0.25].forEach(t => {
+    t.notes.forEach(([f, start, len, vol]) => {
       const o = audioCtx.createOscillator(), g = audioCtx.createGain();
-      o.frequency.value = 880; o.connect(g); g.connect(audioCtx.destination);
-      const at = audioCtx.currentTime + t; g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.3, at + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.18);
-      o.start(at); o.stop(at + 0.2);
+      o.type = t.type; o.frequency.value = f; o.connect(g); g.connect(audioCtx.destination);
+      const at = audioCtx.currentTime + start;
+      g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(vol, at + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, at + len);
+      o.start(at); o.stop(at + len + 0.02);
     });
   } catch (e) { /* no sound */ }
-  if (navigator.vibrate) navigator.vibrate([150, 80, 150]);
 }
+function beep() {
+  if (S.settings.rest.sound) playTone(S.settings.rest.tone);
+  if (navigator.vibrate) navigator.vibrate(120);
+}
+/* Keep the screen on during a workout, so the timer and its sound keep working. */
+let wakeLock = null;
+async function updateWakeLock() {
+  const want = route === 'gym' && S.draft && S.settings.rest.awake !== false && !document.hidden;
+  try {
+    if (want && !wakeLock && navigator.wakeLock) { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); }
+    if (!want && wakeLock) { await wakeLock.release(); wakeLock = null; }
+  } catch (e) { wakeLock = null; }
+}
+document.addEventListener('visibilitychange', updateWakeLock);
 function startRest(exId) {
   unlockAudio();
   const sec = COMPOUND[exId] ? S.settings.rest.big : S.settings.rest.small;
@@ -1237,7 +1261,10 @@ function renderSettings() {
   html += '<div class="card"><h2>Rest between sets</h2><div class="small muted" style="line-height:1.45">Starts by itself when you finish a set.</div>' +
     '<div class="stack"><div class="small soft">Big exercises (presses, rows, squats, deadlifts)</div><div class="seg">' + [90, 120, 180].map(n => '<button data-a="restset" data-k="big" data-n="' + n + '" aria-pressed="' + (st.rest.big === n) + '">' + mmss(n) + '</button>').join('') + '</div></div>' +
     '<div class="stack"><div class="small soft">Small exercises (curls, raises, machines)</div><div class="seg">' + [60, 90, 120].map(n => '<button data-a="restset" data-k="small" data-n="' + n + '" aria-pressed="' + (st.rest.small === n) + '">' + mmss(n) + '</button>').join('') + '</div></div>' +
-    '<div class="toggle-row"><span class="grow">Sound when the rest is over</span><button class="switch" role="switch" aria-checked="' + (st.rest.sound !== false) + '" aria-label="Sound when the rest is over" data-a="restsound"></button></div></div>';
+    '<div class="toggle-row"><span class="grow">Sound when the rest is over</span><button class="switch" role="switch" aria-checked="' + (st.rest.sound !== false) + '" aria-label="Sound when the rest is over" data-a="restsound"></button></div>' +
+    (st.rest.sound !== false ? '<div class="stack"><div class="small soft">Sound (tap to hear it)</div><div class="seg">' + Object.keys(TONES).map(k => '<button data-a="tone" data-t="' + k + '" aria-pressed="' + (st.rest.tone === k) + '">' + TONES[k].label + '</button>').join('') + '</div></div>' : '') +
+    '<div class="toggle-row"><span class="grow">Keep the screen on during workouts</span><button class="switch" role="switch" aria-checked="' + (st.rest.awake !== false) + '" aria-label="Keep the screen on during workouts" data-a="restawake"></button></div>' +
+    '<div class="tiny muted" style="line-height:1.45">Your music keeps playing. The sound and timer only work while the app is on screen, so keeping the screen on helps.</div></div>';
   html += '<div class="card"><h2>Runs per week</h2><div class="seg">' + [1, 2, 3].map(n => '<button data-a="rgoal" data-n="' + n + '" aria-pressed="' + (st.runGoal === n) + '">' + n + '</button>').join('') + '</div></div>';
   html += '<div class="card"><h2>Sleep</h2><div class="row"><label class="field grow">Bedtime<input class="text" type="time" id="setbed" value="' + esc(st.bed) + '"></label><label class="field grow">Wake up<input class="text" type="time" id="setwake" value="' + esc(st.wake) + '"></label></div></div>';
   html += '<div class="card"><h2>Gym cycle</h2><div class="small muted">Tap the session that comes next. The cycle continues from there.</div><div class="seg" style="grid-auto-flow:row;grid-template-columns:repeat(3,1fr)">' + st.cycle.map((c, i) => '<button data-a="setnext" data-i="' + i + '" aria-pressed="' + (i === st.cycleIndex % st.cycle.length) + '">' + (i + 1) + '. ' + SPLIT_LABEL[c] + '</button>').join('') + '</div></div>';
@@ -1249,6 +1276,8 @@ function renderSettings() {
 handlers.pin = b => { const k = b.dataset.k; const p = S.settings.pinned; const i = p.indexOf(k); if (i >= 0) p.splice(i, 1); else p.push(k); save(); renderSettings(); };
 handlers.leftmode = b => { S.settings.leftMode = b.dataset.m; save(); renderSettings(); toast(b.dataset.m === 'off' ? 'Same sets on both sides' : b.dataset.m === 'plus1' ? 'One extra set for the left' : 'Right 2 sets, left 4'); };
 handlers.restset = b => { S.settings.rest[b.dataset.k] = +b.dataset.n; save(); renderSettings(); };
+handlers.tone = b => { S.settings.rest.tone = b.dataset.t; save(); playTone(b.dataset.t); renderSettings(); };
+handlers.restawake = () => { S.settings.rest.awake = S.settings.rest.awake === false; save(); renderSettings(); };
 handlers.restsound = () => { S.settings.rest.sound = S.settings.rest.sound === false; save(); renderSettings(); };
 handlers.rgoal = b => { S.settings.runGoal = +b.dataset.n; save(); renderSettings(); };
 handlers.bevery = b => { S.settings.backup.every = +b.dataset.n; save(); renderSettings(); };
@@ -1351,7 +1380,7 @@ async function autoBackup(force) {
 }
 
 /* ---------- Boot ---------- */
-const VERSION = '1.1.3';
+const VERSION = '1.1.4';
 load();
 if (navigator.storage && navigator.storage.persist) { navigator.storage.persist().catch(() => {}); }
 route = location.hash.slice(1) || 'home';
