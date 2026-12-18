@@ -69,11 +69,11 @@ const EX = {
   ],
   pull: [
     ['pull-1', 'Romanian Deadlift', 'Hips back, back straight, dumbbells close to your legs.'],
-    ['pull-2', 'One-Arm Row', 'Left first. Support yourself, pull the dumbbell towards your hip. Same reps on the right as on the left.'],
+    ['pull-2', 'One-Arm Row', 'Left first. Knee and hand on the bench, hips and shoulders parallel to it, pull the elbow past your hip without turning. If your hip curves on the right side, lie chest down on an incline bench instead. Same reps on the right as on the left.'],
     ['pull-3', 'Two-Arm Row', 'Bent forward, elbows close, pull back. Both sides pull evenly, the right shouldn\'t lead.'],
     ['pull-4', 'Wide Row', 'Pull with your elbows further out.'],
     ['pull-5', 'Pullover', 'Lying down, lower one dumbbell behind your head and back over your chest.'],
-    ['pull-6', 'Reverse Flyes', 'Bent forward, open almost straight arms to the side.'],
+    ['pull-6', 'Reverse Flyes', 'One arm at a time, left first. Chest down on an incline bench (30 to 45 degrees), or knee and hand on a bench. Not standing free. Open the almost straight arm out to the side, no twisting.'],
     ['pull-7', 'Arm Openers', 'Slightly bent forward, move your arms out from your thighs.'],
     ['pull-8', 'Curls', 'One arm at a time, left first. Elbow at your side, palm up, lower slowly. Same reps on the right as on the left.'],
     ['pull-9', 'Hammer Curls', 'One arm at a time, left first. Elbow at your side, palm facing in. Same reps on the right as on the left.'],
@@ -92,8 +92,8 @@ const EX = {
   ]
 };
 const SPLIT_LABEL = { legs: 'Legs', push: 'Push', pull: 'Pull', run: 'Run', core: 'Core' };
-const UNI = { 'pull-2': 1, 'pull-8': 1, 'pull-9': 1, 'push-5': 1, 'push-9': 1, 'legs-2': 1 };
-const EXTRA_L = { 'pull-2': 1, 'pull-8': 1, 'pull-9': 1, 'push-5': 1, 'push-9': 1 };
+const UNI = { 'pull-2': 1, 'pull-6': 1, 'pull-8': 1, 'pull-9': 1, 'push-5': 1, 'push-9': 1, 'legs-2': 1 };
+const EXTRA_L = { 'pull-2': 1, 'pull-6': 1, 'pull-8': 1, 'pull-9': 1, 'push-5': 1, 'push-9': 1 };
 const EXMAP = {};
 function rebuildExMap() {
   Object.keys(EXMAP).forEach(k => delete EXMAP[k]);
@@ -150,7 +150,7 @@ function load() {
   S.settings.yoga = Object.assign({}, d.settings.yoga, S.settings.yoga || {});
   S.abstain = Object.assign({}, d.abstain, S.abstain || {});
   ['entries', 'body', 'sleep'].forEach(k => { if (!Array.isArray(S[k])) S[k] = []; });
-  if (S.settings.extraLeft === undefined) S.settings.extraLeft = true;
+  if (!['off', 'plus1', 'r2l4'].includes(S.settings.leftMode)) S.settings.leftMode = S.settings.extraLeft === false ? 'off' : 'r2l4';
   S.settings.customEx = cleanCustomEx(S.settings.customEx);
   rebuildExMap();
   sanitize(S);
@@ -193,7 +193,7 @@ function sanitize(D) {
     ['bed', 'wake'].forEach(k => { if (!/^\d{2}:\d{2}$/.test(st[k] || '')) st[k] = k === 'bed' ? '21:30' : '05:30'; });
     st.custom = (st.custom || []).map(c => ({ id: okKind(c.id), label: str(c.label, 40) })).filter(c => c.id);
     st.pinned = (st.pinned || []).map(okKind).filter(Boolean);
-    st.extraLeft = st.extraLeft !== false;
+    if (!['off', 'plus1', 'r2l4'].includes(st.leftMode)) st.leftMode = st.extraLeft === false ? 'off' : 'r2l4';
     if (st.customEx) st.customEx = cleanCustomEx(st.customEx);
     st.milestones = (st.milestones || []).filter(m => m && /^\d{4}-\d{2}$/.test(m.month)).map(m => ({ month: m.month, label: str(m.label, 20) }));
   }
@@ -296,14 +296,14 @@ function suggestion(exId) {
     const w = Math.max.apply(null, prev.map(p => num(p.w))) + 2.5;
     return { sets: prev.map(() => ({ w: w, r: 8 })), first: false, up: true, prev: all };
   }
-  return { sets: prev.map(p => ({ w: p.w, r: p.r })), first: false, up: false, prev: all, prevL: all.find(p => p.l) };
+  return { sets: prev.map(p => ({ w: p.w, r: p.r })), first: false, up: false, prev: all, prevL: all.filter(p => p.l) };
 }
 function describeSets(all, mode) {
   if (!all || !all.length) return '';
-  const extra = all.find(s => s.l);
+  const extra = all.filter(s => s.l).length;
   const sets = all.filter(s => !s.l);
   if (!sets.length) return 'left only';
-  return describeBase(sets, mode) + (extra ? ' + 1 left' : '');
+  return describeBase(sets, mode) + (extra ? ' + ' + extra + ' left' : '');
 }
 function describeBase(sets, mode) {
   if (mode === 'time') return sets.length + ' × ' + sets[0].s + ' s';
@@ -678,15 +678,20 @@ function draftEx(id) {
   const ex = EXMAP[id];
   const sug = suggestion(id);
   const sets = sug.sets.map(s => Object.assign({ done: false }, s));
-  if (ex.extra && ex.mode === 'reps' && S.settings.extraLeft !== false && sets.length) {
-    const base = sug.prevL && !sug.up ? sug.prevL : sets[0];
-    sets.push({ w: base.w, r: base.r, l: 1, done: false });
+  const mode = S.settings.leftMode;
+  if (ex.extra && ex.mode === 'reps' && mode !== 'off' && sets.length) {
+    const nl = mode === 'r2l4' ? 2 : 1;
+    if (mode === 'r2l4' && sets.length > 2) sets.length = 2;
+    for (let k = 0; k < nl; k++) {
+      const src = (!sug.up && sug.prevL && sug.prevL[k]) || sets[0];
+      sets.push({ w: src.w, r: src.r, l: 1, done: false });
+    }
   }
   return { id, open: false, up: sug.up, first: sug.first, prevText: sug.prev ? describeSets(sug.prev, ex.mode) : '', sets };
 }
 function setLabel(x, j) {
   const s = x.sets[j];
-  if (s.l) return 'Left +1';
+  if (s.l) { let m = 0; for (let k = 0; k <= j; k++) if (x.sets[k].l) m++; return 'Left +' + m; }
   let n = 0; for (let k = 0; k <= j; k++) if (!x.sets[k].l) n++;
   return 'Set ' + n;
 }
@@ -1095,8 +1100,8 @@ function renderSettings() {
     '<div class="row" style="gap:8px"><button class="btn quiet grow" data-a="ghsave">Save</button><button class="btn grow" data-a="ghnow">Back up now</button></div></div></details></div>';
   html += '<div class="card"><h2>Buttons on Today</h2><div class="small muted">Switch on what you do where you are right now. Everything else stays under More.</div>' +
     allKinds().map(k => '<div class="toggle-row"><span class="chip-icon" style="background:' + act(k).color + ';color:' + act(k).ink + '">' + icon(actIcon(k)) + '</span><span class="grow">' + esc(act(k).label) + '</span><button class="switch" role="switch" aria-checked="' + st.pinned.includes(k) + '" aria-label="' + esc(act(k).label) + ' on Today" data-a="pin" data-k="' + esc(k) + '"></button></div>').join('') + '</div>';
-  html += '<div class="card"><div class="toggle-row" style="min-height:0"><h2 class="grow">Left side catch-up</h2><button class="switch" role="switch" aria-checked="' + (st.extraLeft !== false) + '" aria-label="Extra set for the left side" data-a="extraleft"></button></div>' +
-    '<div class="small muted" style="line-height:1.45">One extra set for your left arm on One-Arm Row, Curls, Hammer Curls, Lateral Raises and Kickbacks. Switch it off once both sides are even.</div></div>';
+  html += '<div class="card"><h2>Left side catch-up</h2><div class="small muted" style="line-height:1.45">More sets for your left side on One-Arm Row, Reverse Flyes, Curls, Hammer Curls, Lateral Raises and Kickbacks. Same weight and reps on both sides.</div>' +
+    '<div class="seg">' + [['off', 'Off'], ['plus1', '+1 left'], ['r2l4', 'Right 2, left 4']].map(o => '<button data-a="leftmode" data-m="' + o[0] + '" aria-pressed="' + (st.leftMode === o[0]) + '">' + o[1] + '</button>').join('') + '</div></div>';
   html += '<div class="card"><h2>Runs per week</h2><div class="seg">' + [1, 2, 3].map(n => '<button data-a="rgoal" data-n="' + n + '" aria-pressed="' + (st.runGoal === n) + '">' + n + '</button>').join('') + '</div></div>';
   html += '<div class="card"><h2>Sleep</h2><div class="row"><label class="field grow">Bedtime<input class="text" type="time" id="setbed" value="' + esc(st.bed) + '"></label><label class="field grow">Wake up<input class="text" type="time" id="setwake" value="' + esc(st.wake) + '"></label></div></div>';
   html += '<div class="card"><h2>Gym cycle</h2><div class="small muted">Tap the session that comes next. The cycle continues from there.</div><div class="seg" style="grid-auto-flow:row;grid-template-columns:repeat(3,1fr)">' + st.cycle.map((c, i) => '<button data-a="setnext" data-i="' + i + '" aria-pressed="' + (i === st.cycleIndex % st.cycle.length) + '">' + (i + 1) + '. ' + SPLIT_LABEL[c] + '</button>').join('') + '</div></div>';
@@ -1106,7 +1111,7 @@ function renderSettings() {
   document.getElementById('importfile').onchange = e => { const f = e.target.files[0]; if (f) importFile(f); };
 }
 handlers.pin = b => { const k = b.dataset.k; const p = S.settings.pinned; const i = p.indexOf(k); if (i >= 0) p.splice(i, 1); else p.push(k); save(); renderSettings(); };
-handlers.extraleft = () => { S.settings.extraLeft = S.settings.extraLeft === false; save(); renderSettings(); toast(S.settings.extraLeft ? 'Extra left set on' : 'Extra left set off'); };
+handlers.leftmode = b => { S.settings.leftMode = b.dataset.m; save(); renderSettings(); toast(b.dataset.m === 'off' ? 'Same sets on both sides' : b.dataset.m === 'plus1' ? 'One extra set for the left' : 'Right 2 sets, left 4'); };
 handlers.rgoal = b => { S.settings.runGoal = +b.dataset.n; save(); renderSettings(); };
 handlers.bevery = b => { S.settings.backup.every = +b.dataset.n; save(); renderSettings(); };
 handlers.setnext = b => { const i = +b.dataset.i; S.settings.cycleIndex = i; save(); renderSettings(); const c = S.settings.cycle; toast('Next: ' + [0, 1, 2].map(k => SPLIT_LABEL[c[(i + k) % c.length]]).join(', ')); };
@@ -1208,7 +1213,7 @@ async function autoBackup(force) {
 }
 
 /* ---------- Boot ---------- */
-const VERSION = '1.0.9';
+const VERSION = '1.1.0';
 load();
 if (navigator.storage && navigator.storage.persist) { navigator.storage.persist().catch(() => {}); }
 route = location.hash.slice(1) || 'home';
