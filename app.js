@@ -64,7 +64,7 @@ const EX = {
     ['push-6', 'Lateral-Front Combo', 'Raise to the side, bring forward, lower, raise again, open out diagonally.'],
     ['push-10', 'Upright Row', 'Dumbbells in front of your thighs, pull up close to your body to chest height. Elbows lead, no higher than your shoulders.'],
     ['push-7', 'Close-Grip Press', 'Lying flat, dumbbells together, elbows close to your body.'],
-    ['push-8', 'Skull Crushers', 'Lying down, bend only the elbows, dumbbells beside to just behind your head.'],
+    ['push-8', 'Skull Crushers', 'One arm at a time, left first. Lying on the bench, upper arm straight up and still, bend only the elbow and lower the dumbbell beside your head. Your free hand can steady the working arm. Same reps on the right as on the left.'],
     ['push-9', 'Kickbacks', 'One arm at a time, left first. Bent forward, upper arm fixed, extend your forearm back. Same reps on the right as on the left.']
   ],
   pull: [
@@ -77,7 +77,7 @@ const EX = {
     ['pull-7', 'Arm Openers', 'Slightly bent forward, move your arms out from your thighs.'],
     ['pull-8', 'Curls', 'One arm at a time, left first. Elbow at your side, palm up, lower slowly. Same reps on the right as on the left.'],
     ['pull-9', 'Hammer Curls', 'One arm at a time, left first. Elbow at your side, palm facing in. Same reps on the right as on the left.'],
-    ['pull-10', 'Outward Curls', 'Elbows at your sides, forearms turned out.']
+    ['pull-10', 'Outward Curls', 'One arm at a time, left first. Elbow at your side, forearm turned out. Same reps on the right as on the left.']
   ],
   legs: [
     ['legs-1', 'Hack Squat', 'Back and shoulders against the pads, feet shoulder-width in the middle of the platform. Go as deep as your knees allow without pain, push through your whole foot.', 4],
@@ -98,7 +98,7 @@ const VIDEOS = {
   'push-5': [{ v: 'dxXxwOx9b3U', note: '' }],
   'push-10': [{ v: 'CgAdfBs9JfA', note: 'Stop at chest height, as in your tip.' }],
   'push-7': [{ v: 'cefsgoFQNNA', note: '' }],
-  'push-8': [{ v: 'jO2Jl9eZpXk', note: '' }],
+  'push-8': [{ v: 'DvgvfUFjb4E', note: '' }],
   'push-9': [{ v: 'AbOUz070DC4', note: '' }],
   'pull-1': [{ v: 'hQgFixeXdZo', note: '' }],
   'pull-2': [{ v: 'W22YYKssrJg', note: '' }, { v: 'b80Ek9clN98', note: 'Alternative: chest down on an incline bench' }],
@@ -129,8 +129,8 @@ const SLOTS = { 'legs-1': ['legs-1', 'legs-1p', 'legs-1g'] };
 const VARIANT_LABEL = { 'legs-1': 'Hack Squat', 'legs-1p': 'Leg Press', 'legs-1g': 'Goblet' };
 function slotOf(id) { for (const k in SLOTS) if (SLOTS[k].includes(id)) return k; return id; }
 const COMPOUND = { 'push-1': 1, 'push-2': 1, 'push-7': 1, 'pull-1': 1, 'pull-2': 1, 'pull-3': 1, 'pull-4': 1, 'pull-5': 1, 'legs-1': 1, 'legs-1p': 1, 'legs-1g': 1, 'legs-2': 1 };
-const UNI = { 'pull-2': 1, 'pull-6': 1, 'pull-8': 1, 'pull-9': 1, 'push-5': 1, 'push-9': 1, 'legs-2': 1 };
-const EXTRA_L = { 'pull-2': 1, 'pull-6': 1, 'pull-8': 1, 'pull-9': 1, 'push-5': 1, 'push-9': 1 };
+const UNI = { 'pull-2': 1, 'pull-6': 1, 'pull-8': 1, 'pull-9': 1, 'pull-10': 1, 'push-5': 1, 'push-8': 1, 'push-9': 1, 'legs-2': 1 };
+const EXTRA_L = { 'pull-2': 1, 'pull-6': 1, 'pull-8': 1, 'pull-9': 1, 'push-5': 1, 'push-8': 1, 'push-9': 1 };
 const EXMAP = {};
 function rebuildExMap() {
   Object.keys(EXMAP).forEach(k => delete EXMAP[k]);
@@ -781,6 +781,7 @@ function renderGym() {
   let html = '<div class="row"><button class="iconbtn" data-a="home" aria-label="Back">' + icon('back') + '</button><div class="grow"><h1>' + SPLIT_LABEL[D.split] + '</h1><div class="small muted">' + doneEx + ' of ' + D.exercises.length + ' done</div></div>' +
     '<div style="text-align:right"><div class="cond" id="elapsed" style="font-size:26px;line-height:1">' + (D.firstAt ? clock(Date.now() - D.firstAt) : '0:00') + '</div><div class="tiny muted">' + (D.firstAt ? 'workout time' : 'starts with set 1') + '</div></div></div>' +
     '<div id="restbar" class="restbar" hidden></div>';
+  if (D.split === 'legs') html += '<div class="card" style="padding:10px 14px;gap:2px"><div style="font-weight:600;font-size:14px">Warm-up</div><div class="small muted">2 × 15 glute bridges, no weight. Wakes up your glutes before the heavy sets.</div></div>';
   D.exercises.forEach((x, i) => { html += exCard(x, i); });
   if (!D.exercises.some(x => EXMAP[x.id].split === 'core')) {
     html += '<button class="btn big quiet" data-a="addcore" style="border:1.5px dashed #3A3F48;background:transparent">' + icon('plus', ' style="width:18px;height:18px"') + 'Add core finisher: abs and plank</button>';
@@ -1299,7 +1300,7 @@ function renderSettings() {
     '<div class="row" style="gap:8px"><button class="btn quiet grow" data-a="ghsave">Save</button><button class="btn grow" data-a="ghnow">Back up now</button></div></div></details></div>';
   html += '<div class="card"><h2>Buttons on Today</h2><div class="small muted">Switch on what you do where you are right now. Everything else stays under More.</div>' +
     allKinds().map(k => '<div class="toggle-row"><span class="chip-icon" style="background:' + act(k).color + ';color:' + act(k).ink + '">' + icon(actIcon(k)) + '</span><span class="grow">' + esc(act(k).label) + '</span><button class="switch" role="switch" aria-checked="' + st.pinned.includes(k) + '" aria-label="' + esc(act(k).label) + ' on Today" data-a="pin" data-k="' + esc(k) + '"></button></div>').join('') + '</div>';
-  html += '<div class="card"><h2>Left side catch-up</h2><div class="small muted" style="line-height:1.45">More sets for your left side on One-Arm Row, Reverse Flyes, Curls, Hammer Curls, Lateral Raises and Kickbacks. Same weight and reps on both sides.</div>' +
+  html += '<div class="card"><h2>Left side catch-up</h2><div class="small muted" style="line-height:1.45">More sets for your left side on One-Arm Row, Reverse Flyes, Curls, Hammer Curls, Lateral Raises, Skull Crushers and Kickbacks. Same weight and reps on both sides.</div>' +
     '<div class="seg">' + [['off', 'Off'], ['plus1', '+1 left'], ['r2l4', 'Right 2, left 4']].map(o => '<button data-a="leftmode" data-m="' + o[0] + '" aria-pressed="' + (st.leftMode === o[0]) + '">' + o[1] + '</button>').join('') + '</div></div>';
   html += '<div class="card"><h2>Rest between sets</h2><div class="small muted" style="line-height:1.45">Starts by itself when you finish a set.</div>' +
     '<div class="stack"><div class="small soft">Big exercises (presses, rows, squats, deadlifts)</div><div class="seg">' + [90, 120, 180].map(n => '<button data-a="restset" data-k="big" data-n="' + n + '" aria-pressed="' + (st.rest.big === n) + '">' + mmss(n) + '</button>').join('') + '</div></div>' +
@@ -1423,7 +1424,7 @@ async function autoBackup(force) {
 }
 
 /* ---------- Boot ---------- */
-const VERSION = '1.2.0';
+const VERSION = '1.2.1';
 load();
 if (navigator.storage && navigator.storage.persist) { navigator.storage.persist().catch(() => {}); }
 route = location.hash.slice(1) || 'home';
