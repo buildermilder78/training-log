@@ -74,7 +74,7 @@ const EX = {
     ['pull-4', 'Wide Row', 'Pull with your elbows further out.'],
     ['pull-5', 'Pullover', 'Lying down, lower one dumbbell behind your head and back over your chest.'],
     ['pull-6', 'Reverse Flyes', 'One arm at a time, left first. Chest down on an incline bench (30 to 45 degrees), or knee and hand on a bench. Not standing free. Open the almost straight arm out to the side, no twisting.'],
-    ['pull-11', 'Side-Lying Rear Delt Raise', 'One arm at a time, left first. Lie on your side on a bench, slightly bent arm, raise the dumbbell back and up to about shoulder height, lower slowly. Light weight, 12 to 15 reps.'],
+    ['pull-11', 'Side-Lying Rear Delt Raise', 'One arm at a time, left first. Lie on your side on a bench, slightly bent arm, raise the dumbbell back and up to about shoulder height, lower slowly. Light weight.'],
     ['pull-7', 'Arm Openers', 'Slightly bent forward, move your arms out from your thighs.'],
     ['pull-8', 'Curls', 'One arm at a time, left first. Elbow at your side, palm up, lower slowly. Same reps on the right as on the left.'],
     ['pull-9', 'Hammer Curls', 'One arm at a time, left first. Elbow at your side, palm facing in. Same reps on the right as on the left.'],
@@ -131,7 +131,7 @@ const SLOTS = { 'legs-1': ['legs-1', 'legs-1p', 'legs-1g'] };
 const VARIANT_LABEL = { 'legs-1': 'Hack Squat', 'legs-1p': 'Leg Press', 'legs-1g': 'Goblet' };
 function slotOf(id) { for (const k in SLOTS) if (SLOTS[k].includes(id)) return k; return id; }
 const COMPOUND = { 'push-1': 1, 'push-2': 1, 'push-7': 1, 'pull-1': 1, 'pull-2': 1, 'pull-3': 1, 'pull-4': 1, 'pull-5': 1, 'legs-1': 1, 'legs-1p': 1, 'legs-1g': 1, 'legs-2': 1 };
-const REP_MAX = { 'pull-11': 15 };
+const REP_MAX = {};
 const UNI = { 'pull-11': 1, 'pull-2': 1, 'pull-6': 1, 'pull-8': 1, 'pull-9': 1, 'pull-10': 1, 'push-5': 1, 'push-8': 1, 'push-9': 1, 'legs-2': 1 };
 const EXTRA_L = { 'pull-2': 1, 'pull-6': 1, 'pull-8': 1, 'pull-9': 1, 'push-5': 1, 'push-8': 1, 'push-9': 1 };
 const EXMAP = {};
@@ -1453,7 +1453,7 @@ async function autoBackup(force) {
 }
 
 /* ---------- Boot ---------- */
-const VERSION = '1.2.5';
+const VERSION = '1.2.6';
 load();
 if (navigator.storage && navigator.storage.persist) { navigator.storage.persist().catch(() => {}); }
 route = location.hash.slice(1) || 'home';
