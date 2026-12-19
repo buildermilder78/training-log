@@ -70,9 +70,8 @@ const EX = {
   pull: [
     ['pull-1', 'Romanian Deadlift', 'Hips back, back straight, dumbbells close to your legs.'],
     ['pull-2', 'One-Arm Row', 'Left first. Knee and hand on the bench, hips and shoulders parallel to it, pull the elbow past your hip without turning. If your hip curves on the right side, lie chest down on an incline bench instead. Same reps on the right as on the left.'],
-    ['pull-3', 'Two-Arm Row', 'Bent forward, elbows close, pull back. Both sides pull evenly, the right shouldn\'t lead.'],
+    ['pull-3', 'Two-Arm Row', 'Chest down on an incline bench (30 to 45 degrees), one dumbbell in each hand. Pull both elbows back close to your body. Both sides pull evenly, the right shouldn\'t lead.'],
     ['pull-4', 'Wide Row', 'Pull with your elbows further out.'],
-    ['pull-5', 'Pullover', 'Lying down, lower one dumbbell behind your head and back over your chest.'],
     ['pull-6', 'Reverse Flyes', 'One arm at a time, left first. Chest down on an incline bench (30 to 45 degrees), or knee and hand on a bench. Not standing free. Open the almost straight arm out to the side, no twisting.'],
     ['pull-11', 'Side-Lying Rear Delt Raise', 'One arm at a time, left first. Lie on your side on a bench, slightly bent arm, raise the dumbbell back and up to about shoulder height, lower slowly. Light weight.'],
     ['pull-7', 'Arm Openers', 'Slightly bent forward, move your arms out from your thighs.'],
@@ -103,7 +102,7 @@ const VIDEOS = {
   'push-9': [{ v: 'AbOUz070DC4', note: '' }],
   'pull-1': [{ v: 'hQgFixeXdZo', note: '' }],
   'pull-2': [{ v: 'W22YYKssrJg', note: '' }, { v: 'b80Ek9clN98', note: 'Alternative: chest down on an incline bench' }],
-  'pull-3': [{ v: '--gDUDFKx6Q', note: '' }],
+  'pull-3': [{ url: 'https://www.muscleandstrength.com/exercises/incline-bench-two-arm-dumbbell-row.html', note: 'Chest on the incline bench, both arms. Opens the Muscle & Strength exercise page.' }],
   'pull-4': [{ v: 'OXkux-8AplQ', note: '' }],
   'pull-5': [{ v: 'Wxz45jTsGpU', note: '' }],
   'pull-6': [{ v: '7pE90Lysxss', note: 'Shown with both arms. You do one arm at a time.' }],
@@ -121,6 +120,10 @@ const VIDEOS = {
 };
 const SPLIT_LABEL = { legs: 'Legs', push: 'Push', pull: 'Pull', run: 'Run', core: 'Core' };
 /* Exercises with variants for different gyms: one slot, one chosen variant, each tracked on its own. */
+// Retired exercises: no longer in the plan, kept so old history still shows their names.
+const RETIRED_EX = {
+  pull: [['pull-5', 'Pullover', 'Lying down, lower one dumbbell behind your head and back over your chest.']]
+};
 const VARIANT_EX = {
   legs: [
     ['legs-1p', 'Leg Press', 'Back and hips flat on the seat, feet shoulder-width in the middle of the platform. Lower until your knees are at about 90 degrees, hips stay down. Don\'t lock your knees at the top.', 4],
@@ -173,6 +176,7 @@ function rebuildExMap() {
   const add = (split, e) => { EXMAP[e[0]] = { id: e[0], name: e[1], cue: e[2] || '', sets: e[3] || 3, mode: e[4] || 'reps', split, uni: !!UNI[e[0]], extra: !!EXTRA_L[e[0]], custom: e[0].indexOf('cx-') === 0 }; };
   Object.keys(EX).forEach(split => EX[split].forEach(e => add(split, e)));
   Object.keys(VARIANT_EX).forEach(split => VARIANT_EX[split].forEach(e => add(split, e)));
+  Object.keys(RETIRED_EX).forEach(split => RETIRED_EX[split].forEach(e => add(split, e)));
   let cx = {};
   try { cx = (S && S.settings && S.settings.customEx) || {}; } catch (e) { cx = {}; }
   Object.keys(cx).forEach(split => (cx[split] || []).forEach(c => add(split, [c.id, c.name, c.cue, c.sets])));
@@ -1502,7 +1506,7 @@ async function autoBackup(force) {
 }
 
 /* ---------- Boot ---------- */
-const VERSION = '1.2.8';
+const VERSION = '1.2.9';
 load();
 if (navigator.storage && navigator.storage.persist) { navigator.storage.persist().catch(() => {}); }
 route = location.hash.slice(1) || 'home';
