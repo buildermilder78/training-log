@@ -68,7 +68,6 @@ const EX = {
     ['push-9', 'Kickbacks', 'One arm at a time, left first. Bent forward, upper arm fixed, extend your forearm back. Same reps on the right as on the left.']
   ],
   pull: [
-    ['pull-1', 'Romanian Deadlift', 'Hips back, back straight, dumbbells close to your legs.'],
     ['pull-2', 'One-Arm Row', 'Left first. Knee and hand on the bench, hips and shoulders parallel to it, pull the elbow past your hip without turning. If your hip curves on the right side, lie chest down on an incline bench instead. Same reps on the right as on the left.'],
     ['pull-3', 'Two-Arm Row', 'Chest down on an incline bench (30 to 45 degrees), one dumbbell in each hand. Pull both elbows back close to your body. Both sides pull evenly, the right shouldn\'t lead.'],
     ['pull-4', 'Wide Row', 'Pull with your elbows further out.'],
@@ -82,6 +81,7 @@ const EX = {
   legs: [
     ['legs-1', 'Hack Squat', 'Back and shoulders against the pads, feet shoulder-width in the middle of the platform. Go as deep as your knees allow without pain, push through your whole foot.', 4],
     ['legs-2', 'Bulgarian Split Squats', 'Left leg first. Back foot on the bench, bend the front knee. Same reps on the right.', 4],
+    ['pull-1', 'Romanian Deadlift', 'Works the back of your thighs and your glutes. Knees slightly bent, push your hips back, dumbbells slide close along your thighs. Back straight, no arch: ribs down, belly tight. Go down only until the back of your thighs pulls.'],
     ['legs-3', 'Leg Curl', 'Bend your legs against the pad (back of the thighs).'],
     ['legs-4', 'Leg Extension', 'Straighten your legs (front of the thighs).'],
     ['legs-5', 'Calf Raises', 'Stand on an edge, lower your heels, press up.']
@@ -120,6 +120,11 @@ const VIDEOS = {
 };
 const SPLIT_LABEL = { legs: 'Legs', push: 'Push', pull: 'Pull', run: 'Run', core: 'Core' };
 /* Exercises with variants for different gyms: one slot, one chosen variant, each tracked on its own. */
+// One-time coach notes: shown until a session with this exercise is saved.
+const ONCE = {
+  'pull-1': { key: 'rdl-2026-12-19', w: 5, text: 'This time lighter: 5 kg. Hips back, knees slightly bent. You should feel it in the back of your thighs, not in your lower back.' }
+};
+function onceFor(id) { const o = ONCE[id]; return o && !((S.settings.onceDone || {})[o.key]) ? o : null; }
 // Retired exercises: no longer in the plan, kept so old history still shows their names.
 const RETIRED_EX = {
   pull: [['pull-5', 'Pullover', 'Lying down, lower one dumbbell behind your head and back over your chest.']]
@@ -281,6 +286,7 @@ function sanitize(D) {
     if (!['off', 'plus1', 'r2l4'].includes(st.leftMode)) st.leftMode = st.extraLeft === false ? 'off' : 'r2l4';
     if (st.customEx) st.customEx = cleanCustomEx(st.customEx);
     if (st.rest) { st.rest = { big: [90, 120, 180].includes(Number(st.rest.big)) ? Number(st.rest.big) : 120, small: [60, 90, 120].includes(Number(st.rest.small)) ? Number(st.rest.small) : 90, sound: st.rest.sound !== false, tone: ['tick', 'ding', 'wood', 'double'].includes(st.rest.tone) ? st.rest.tone : 'ding', awake: st.rest.awake !== false }; }
+    const od = {}; Object.keys(st.onceDone || {}).forEach(k => { if (/^[\w-]{1,40}$/.test(k)) od[k] = true; }); st.onceDone = od;
     const em = {}; Object.keys(st.exMode || {}).forEach(k => { if (/^[\w-]{1,44}$/.test(k) && (st.exMode[k] === 'time' || st.exMode[k] === 'reps')) em[k] = st.exMode[k]; }); st.exMode = em;
     const vr = {}; Object.keys(st.variants || {}).forEach(k => { if (SLOTS[k] && SLOTS[k].includes(st.variants[k])) vr[k] = st.variants[k]; }); st.variants = vr;
     const vids = {}; Object.keys(st.videos || {}).forEach(k => { const u = String(st.videos[k] || ''); if (/^[\w-]{1,44}$/.test(k) && /^https:\/\/[^\s"'<>]{1,500}$/.test(u)) vids[k] = u; }); st.videos = vids;
@@ -777,6 +783,7 @@ function draftEx(id) {
   const ex = EXMAP[id];
   const sug = suggestion(id);
   const sets = sug.sets.map(s => Object.assign({ done: false }, s));
+  const on = onceFor(id); if (on && on.w != null && ex.mode === 'reps') sets.forEach(st => { st.w = on.w; });
   const mode = S.settings.leftMode;
   if (ex.extra && ex.mode === 'reps' && mode !== 'off' && sets.length) {
     const nl = mode === 'r2l4' ? 2 : 1;
@@ -936,10 +943,12 @@ function exCard(x, i) {
   if (allDone) sub = 'Today: ' + describeSets(x.sets, ex.mode);
   let h = '<div class="ex' + (x.open ? ' active' : '') + (allDone && !x.open ? ' done' : '') + '">' +
     '<div class="row"><button class="head grow" data-a="toggle" data-i="' + i + '"><span class="grow"><span class="name" style="display:block">' + esc(ex.name) + (allDone ? ' ✓' : '') + '</span>' + catchupBadge(ex) + '<span class="small muted" style="display:block">' + esc(sub) + '</span></span></button>';
-  if (!x.first && !allDone) h += '<button class="btn ' + (x.up ? 'orange' : 'ghost') + '" data-a="same" data-i="' + i + '" style="padding:0 12px;font-size:13px">' + (x.up ? 'Log ' + (x.sets[0].w) + ' kg' : '✓ Same') + '</button>';
+  if (!x.first && !allDone && !onceFor(x.id)) h += '<button class="btn ' + (x.up ? 'orange' : 'ghost') + '" data-a="same" data-i="' + i + '" style="padding:0 12px;font-size:13px">' + (x.up ? 'Log ' + (x.sets[0].w) + ' kg' : '✓ Same') + '</button>';
   h += '</div>';
   if (x.up && !allDone) h += '<div class="up">' + icon('up') + '' + (REP_MAX[x.id] ? 'You hit ' + REP_MAX[x.id] + ' reps. Go a little heavier and start again at ' + (REP_MAX[x.id] - 3) + '.' : 'You hit 12 reps. Go heavier and start again at 8.') + '</div>';
   const ln = !allDone ? lastNoteFor(x.id) : null;
+  const on = !allDone ? onceFor(x.id) : null;
+  if (on) h += '<div class="lastnote"><span class="tiny" style="color:#F2994A;font-weight:600">Just for this time</span><span>' + esc(on.text) + '</span></div>';
   if (ln) h += '<div class="lastnote"><span class="tiny" style="color:#9DB8FF;font-weight:600">Your note from ' + short(ln.date) + '</span><span>' + esc(ln.text) + '</span></div>';
   if (x.note) h += '<button class="mynote" data-a="exnote" data-i="' + i + '"><span class="tiny muted">Note for next time</span><span>' + esc(x.note) + '</span></button>';
   else if (allDone || x.open) h += '<button class="tiny" data-a="exnote" data-i="' + i + '" style="align-self:flex-start;color:#9DB8FF;font-weight:600;min-height:36px">+ Note for next time</button>';
@@ -1109,6 +1118,7 @@ handlers.finish = () => {
   const end = D.lastAt ? D.lastAt + 60000 : Date.now();
   const e = { id: uid(), t: Date.now(), type: 'gym', date: D.firstAt ? iso(new Date(D.firstAt)) : today(), split: D.split, exercises, min: Math.max(1, Math.round((end - (D.firstAt || D.started)) / 60000)) };
   S.entries.push(e);
+  exercises.forEach(x => { const o = ONCE[x.id]; if (o && x.sets.length) { S.settings.onceDone = S.settings.onceDone || {}; S.settings.onceDone[o.key] = true; } });
   advanceCycle(D.split);
   S.draft = null; save(); go('home'); toast(SPLIT_LABEL[e.split] + ' session saved');
   setTimeout(() => autoBackup('after'), 800);
@@ -1506,7 +1516,7 @@ async function autoBackup(force) {
 }
 
 /* ---------- Boot ---------- */
-const VERSION = '1.2.9';
+const VERSION = '1.3.0';
 load();
 if (navigator.storage && navigator.storage.persist) { navigator.storage.persist().catch(() => {}); }
 route = location.hash.slice(1) || 'home';
