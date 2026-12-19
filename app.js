@@ -814,7 +814,7 @@ function setLabel(x, j) {
 function renderGym() {
   let D = S.draft;
   if (!D) { go('home'); return; }
-  if (D.date !== today() && !D.exercises.some(x => x.sets.some(st => st.done))) {
+  if (!D.editId && D.date !== today() && !D.exercises.some(x => x.sets.some(st => st.done))) {
     D = S.draft = { split: D.split, date: today(), started: Date.now(), sel: null, exercises: exList(D.split).map(id => draftEx(id)) };
     D.exercises[0].open = true; save();
   }
@@ -854,8 +854,8 @@ function renderGym() {
     html += '<button class="btn big quiet" data-a="addcore" style="border:1.5px dashed #3A3F48;background:transparent">' + icon('plus', ' style="width:18px;height:18px"') + 'Add core finisher: abs and plank</button>';
   }
   if (D.split !== 'core') html += '<button class="btn quiet" data-a="addex" style="background:transparent;color:#C9CDD4">' + icon('plus', ' style="width:18px;height:18px"') + 'Add your own exercise to ' + SPLIT_LABEL[D.split] + '</button>';
-  html += '<button class="btn big light" data-a="finish">Finish session</button>' +
-    '<button class="btn quiet" data-a="discard" style="background:transparent;color:#8D939E">Discard session</button>' +
+  html += '<button class="btn big light" data-a="finish">' + (D.editId ? 'Save changes' : 'Finish session') + '</button>' +
+    '<button class="btn quiet" data-a="discard" style="background:transparent;color:#8D939E">' + (D.editId ? 'Cancel editing' : 'Discard session') + '</button>' +
     '<div class="tiny muted" style="text-align:center">Saved on your phone as you go, even offline.</div>';
   view.innerHTML = html;
   tickRest();
@@ -1110,14 +1110,24 @@ handlers.rmex = b => {
 handlers.rmset = b => { const x = S.draft.exercises[+b.dataset.i]; x.sets.pop(); S.draft.sel = null; save(); renderGym(); };
 handlers.addcore = () => { EX.core.forEach(e => S.draft.exercises.push(draftEx(e[0]))); save(); renderGym(); };
 handlers.discard = () => {
-  const old = S.draft; S.draft = null; save(); go('home');
-  toast('Session discarded', 'Undo', () => { S.draft = old; save(); go('gym'); });
+  if (S.draft && S.draft.editId) { S.draft = null; save(); go('history'); toast('No changes saved'); return; }
+  const ticked = S.draft && S.draft.exercises.some(x => x.sets.some(st => st.done));
+  const doIt = () => { const old = S.draft; S.draft = null; save(); go('home'); toast('Session discarded', 'Undo', () => { S.draft = old; save(); go('gym'); }); };
+  if (!ticked) { doIt(); return; }
+  openSheet('<h2>Discard this session?</h2><div class="soft">All sets you ticked today will be removed.</div><button class="btn big" data-a="yes" style="background:#B3261E;color:#fff">Discard session</button><button class="btn big quiet" data-a="no">Keep training</button>', a => { closeSheet(); if (a === 'yes') doIt(); });
 };
 handlers.finish = () => {
   const D = S.draft;
   delete D.rest;
   const exercises = D.exercises.map(x => Object.assign({ id: x.id, sets: x.sets.filter(s => s.done).map(s => EXMAP[x.id].mode === 'time' ? { s: s.s } : Object.assign({ w: s.w === '' ? '' : num(s.w), r: num(s.r) }, s.l ? { l: 1 } : {})) }, x.note ? { note: x.note } : {})).filter(x => x.sets.length || x.note);
   if (!exercises.length) { toast('Tick at least one set first'); return; }
+  if (D.editId) {
+    const orig = S.entries.find(z => z.id === D.editId);
+    if (orig) orig.exercises = exercises;
+    S.draft = null; save(); go('history'); toast('Session updated');
+    setTimeout(() => autoBackup('after'), 800);
+    return;
+  }
   const end = D.lastAt ? D.lastAt + 60000 : Date.now();
   const e = { id: uid(), t: Date.now(), type: 'gym', date: D.firstAt ? iso(new Date(D.firstAt)) : today(), split: D.split, exercises, min: Math.max(1, Math.round((end - (D.firstAt || D.started)) / 60000)) };
   const same = S.entries.find(z => z.type === 'gym' && z.date === e.date && z.split === e.split);
@@ -1220,6 +1230,7 @@ function renderHistory() {
     else if (it.kind === 'sleep') { ic = 'sleep'; bg = '#262A31'; ink = '#F1F2F4'; title = 'Sleep'; sub = it.e.bed + ' to ' + it.e.wake + ', ' + fmtH(it.e.hours) + (it.e.energy ? ', energy ' + it.e.energy + '/5' : ''); }
     else { ic = 'shield'; bg = '#262A31'; ink = '#F1F2F4'; title = it.e.what === 'smoke' ? 'Smoked' : 'Had a drink'; sub = it.e.note || 'Counter restarted'; }
     html += '<div class="hitem"><span class="chip-icon" style="background:' + bg + ';color:' + ink + '">' + icon(ic) + '</span><div class="grow"><div style="font-weight:600">' + esc(title) + '</div>' + (sub ? '<div class="sub">' + esc(sub) + '</div>' : '') + '</div>' +
+      (it.kind === 'entry' && it.e.type === 'gym' ? '<button class="btn quiet" style="padding:0 10px;min-height:36px" data-a="hedit" data-id="' + esc(it.e.id) + '" aria-label="Edit ' + esc(title) + '">Edit</button>' : '') +
       (it.kind !== 'slip' ? '<button class="btn quiet" style="padding:0 10px;min-height:36px" data-a="hdate" data-k="' + it.kind + '" data-id="' + esc(it.e.id) + '" aria-label="Change date of ' + esc(title) + '">Date</button>' : '') +
       '<button class="iconbtn" style="background:transparent" data-a="del" data-k="' + it.kind + '" data-id="' + esc(it.e.id) + '" aria-label="Delete ' + esc(title) + '">' + icon('trash') + '</button></div>';
   });
@@ -1237,7 +1248,18 @@ handlers.hdate = b => {
     toast('Moved to ' + short(d), 'Undo', () => { it.date = old; save(); render(); });
   });
 };
+handlers.hedit = b => {
+  if (S.draft) { toast('Finish or discard your open session first'); go('gym'); return; }
+  const e = S.entries.find(z => z.id === b.dataset.id); if (!e) return;
+  const exs = (e.exercises || []).filter(x => EXMAP[x.id]).map(x => ({ id: x.id, open: false, up: false, first: false, prevText: '', note: x.note || '', sets: x.sets.map(st => Object.assign({ done: true }, st)) }));
+  S.draft = { split: e.split, date: e.date, started: Date.now(), sel: null, editId: e.id, exercises: exs };
+  if (exs[0]) exs[0].open = true;
+  save(); go('gym'); toast('Editing ' + SPLIT_LABEL[e.split] + ', ' + short(e.date));
+};
 handlers.del = b => {
+  openSheet('<h2>Delete this entry?</h2><div class="soft">You can still undo it right after.</div><button class="btn big" data-a="yes" style="background:#B3261E;color:#fff">Delete</button><button class="btn big quiet" data-a="no">Cancel</button>', a => { closeSheet(); if (a === 'yes') reallyDel(b); });
+};
+function reallyDel(b) {
   const k = b.dataset.k, id = b.dataset.id;
   const coll = k === 'entry' ? 'entries' : k === 'body' ? 'body' : k === 'sleep' ? 'sleep' : null;
   let removed, arr;
@@ -1528,7 +1550,7 @@ async function autoBackup(force) {
 }
 
 /* ---------- Boot ---------- */
-const VERSION = '1.3.2';
+const VERSION = '1.3.3';
 load();
 if (navigator.storage && navigator.storage.persist) { navigator.storage.persist().catch(() => {}); }
 route = location.hash.slice(1) || 'home';
