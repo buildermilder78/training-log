@@ -76,7 +76,7 @@ const EX = {
     ['pull-7', 'Arm Openers', 'Slightly bent forward, move your arms out from your thighs.'],
     ['pull-8', 'Curls', 'One arm at a time, left first. Elbow at your side, palm up, lower slowly. Same reps on the right as on the left.'],
     ['pull-9', 'Hammer Curls', 'One arm at a time, left first. Elbow at your side, palm facing in. Same reps on the right as on the left.'],
-    ['pull-10', 'Outward Curls', 'One arm at a time, left first. Elbow at your side, forearm turned out. Same reps on the right as on the left.'],
+    ['pull-10', 'Outward Curls', 'One arm at a time, left first. Elbow at your side, forearm turned out. The shoulder stays down and still. If it starts to help, end the set. Same reps on the right as on the left.'],
     ['pull-12', 'Side Bend', 'For your left side: dumbbell in your right hand, stand tall. Lean slowly to the right, then pull yourself back up with your left side. Only sideways, no leaning forward or twisting, not too deep. Keep both shoulders down and relaxed, left hand on your hip. If the shoulder starts to help, end the set. Stop if it pulls in your upper back.']
   ],
   legs: [
@@ -1528,7 +1528,7 @@ async function autoBackup(force) {
 }
 
 /* ---------- Boot ---------- */
-const VERSION = '1.3.1';
+const VERSION = '1.3.2';
 load();
 if (navigator.storage && navigator.storage.persist) { navigator.storage.persist().catch(() => {}); }
 route = location.hash.slice(1) || 'home';
