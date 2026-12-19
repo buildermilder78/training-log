@@ -76,7 +76,8 @@ const EX = {
     ['pull-7', 'Arm Openers', 'Slightly bent forward, move your arms out from your thighs.'],
     ['pull-8', 'Curls', 'One arm at a time, left first. Elbow at your side, palm up, lower slowly. Same reps on the right as on the left.'],
     ['pull-9', 'Hammer Curls', 'One arm at a time, left first. Elbow at your side, palm facing in. Same reps on the right as on the left.'],
-    ['pull-10', 'Outward Curls', 'One arm at a time, left first. Elbow at your side, forearm turned out. Same reps on the right as on the left.']
+    ['pull-10', 'Outward Curls', 'One arm at a time, left first. Elbow at your side, forearm turned out. Same reps on the right as on the left.'],
+    ['pull-12', 'Side Bend', 'For your left side: dumbbell in your right hand, stand tall. Lean slowly to the right, then pull yourself back up with your left side. Only sideways, no leaning forward or twisting, not too deep. Keep both shoulders down and relaxed, left hand on your hip. If the shoulder starts to help, end the set. Stop if it pulls in your upper back.']
   ],
   legs: [
     ['legs-1', 'Hack Squat', 'Back and shoulders against the pads, feet shoulder-width in the middle of the platform. Go as deep as your knees allow without pain, push through your whole foot.', 4],
@@ -107,6 +108,7 @@ const VIDEOS = {
   'pull-5': [{ v: 'Wxz45jTsGpU', note: '' }],
   'pull-6': [{ v: '7pE90Lysxss', note: 'Shown with both arms. You do one arm at a time.' }],
   'pull-11': [{ v: 'Sg7hRIo4GKU', note: '' }],
+  'pull-12': [{ url: 'https://www.strengthlog.com/dumbbell-side-bend/', note: 'Shows the movement. You only do it with the dumbbell in your right hand. Opens the StrengthLog page.' }],
   'pull-8': [{ v: 'q2AyhuEb-So', note: '' }],
   'pull-9': [{ v: 'yCDJmfP1Tr8', note: '' }],
   'legs-1': [{ v: 'hglQExHCM9Q', note: '' }],
@@ -153,6 +155,7 @@ const TEMPO = {
   'pull-5': 'Lower behind your head in 3 s, bring back in 2 s.',
   'pull-6': 'Up in 1 s, hold 1 s at the top, down in 3 s.',
   'pull-11': 'Up in 1 s, hold 1 s at the top, down in 3 s.',
+  'pull-12': 'Lean to the right in 2 to 3 s, pull up with your left side in 1 s, squeeze 1 s at the top.',
   'pull-7': 'Open in 1 s, hold 1 s, back in 2 to 3 s.',
   'pull-8': 'Up in 1 s, squeeze 1 s at the top, down in 3 s.',
   'pull-9': 'Up in 1 s, down in 2 to 3 s.',
@@ -1117,6 +1120,15 @@ handlers.finish = () => {
   if (!exercises.length) { toast('Tick at least one set first'); return; }
   const end = D.lastAt ? D.lastAt + 60000 : Date.now();
   const e = { id: uid(), t: Date.now(), type: 'gym', date: D.firstAt ? iso(new Date(D.firstAt)) : today(), split: D.split, exercises, min: Math.max(1, Math.round((end - (D.firstAt || D.started)) / 60000)) };
+  const same = S.entries.find(z => z.type === 'gym' && z.date === e.date && z.split === e.split);
+  if (same) {
+    exercises.forEach(x => { const y = same.exercises.find(z => z.id === x.id); if (y) { y.sets = y.sets.concat(x.sets); if (x.note) y.note = x.note; } else same.exercises.push(x); });
+    same.min = (same.min || 0) + (e.min || 0);
+    exercises.forEach(x => { const o = ONCE[x.id]; if (o && x.sets.length) { S.settings.onceDone = S.settings.onceDone || {}; S.settings.onceDone[o.key] = true; } });
+    S.draft = null; save(); go('home'); toast('Added to today\'s ' + SPLIT_LABEL[e.split] + ' session');
+    setTimeout(() => autoBackup('after'), 800);
+    return;
+  }
   S.entries.push(e);
   exercises.forEach(x => { const o = ONCE[x.id]; if (o && x.sets.length) { S.settings.onceDone = S.settings.onceDone || {}; S.settings.onceDone[o.key] = true; } });
   advanceCycle(D.split);
@@ -1516,7 +1528,7 @@ async function autoBackup(force) {
 }
 
 /* ---------- Boot ---------- */
-const VERSION = '1.3.0';
+const VERSION = '1.3.1';
 load();
 if (navigator.storage && navigator.storage.persist) { navigator.storage.persist().catch(() => {}); }
 route = location.hash.slice(1) || 'home';
