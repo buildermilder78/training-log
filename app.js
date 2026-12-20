@@ -81,7 +81,6 @@ const EX = {
   ],
   legs: [
     ['legs-1', 'Hack Squat', 'Back and shoulders against the pads, feet shoulder-width in the middle of the platform. Go as deep as your knees allow without pain, push through your whole foot.', 4],
-    ['legs-2', 'Bulgarian Split Squats', 'Left leg first. Back foot on the bench, bend the front knee. Same reps on the right.', 4],
     ['pull-1', 'Romanian Deadlift', 'Works the back of your thighs and your glutes. Knees slightly bent, push your hips back, dumbbells slide close along your thighs. Back straight, no arch: ribs down, belly tight. Go down only until the back of your thighs pulls.'],
     ['legs-3', 'Leg Curl', 'Bend your legs against the pad (back of the thighs).'],
     ['legs-4', 'Leg Extension', 'Straighten your legs (front of the thighs).'],
@@ -129,7 +128,8 @@ const ONCE = {
 function onceFor(id) { const o = ONCE[id]; return o && !((S.settings.onceDone || {})[o.key]) ? o : null; }
 // Retired exercises: no longer in the plan, kept so old history still shows their names.
 const RETIRED_EX = {
-  pull: [['pull-5', 'Pullover', 'Lying down, lower one dumbbell behind your head and back over your chest.']]
+  pull: [['pull-5', 'Pullover', 'Lying down, lower one dumbbell behind your head and back over your chest.']],
+  legs: [['legs-2', 'Bulgarian Split Squats', 'Left leg first. Back foot on the bench, bend the front knee. Same reps on the right.', 4]]
 };
 const VARIANT_EX = {
   legs: [
@@ -1592,7 +1592,7 @@ async function autoBackup(force) {
 }
 
 /* ---------- Boot ---------- */
-const VERSION = '1.4.0';
+const VERSION = '1.4.1';
 load();
 if (navigator.storage && navigator.storage.persist) { navigator.storage.persist().catch(() => {}); }
 route = location.hash.slice(1) || 'home';
