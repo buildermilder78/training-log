@@ -978,7 +978,7 @@ function exCard(x, i) {
   let sub = x.first ? 'First time: set your weight' : 'Last time: ' + x.prevText;
   if (time) sub = x.first ? 'Hold for time' : 'Last time: ' + x.prevText;
   if (allDone) sub = 'Today: ' + describeSets(x.sets, ex.mode);
-  let h = '<div class="ex' + (x.open ? ' active' : '') + (allDone && !x.open ? ' done' : '') + '">' +
+  let h = '<div class="ex' + (x.open ? ' active' : '') + (allDone && !x.open ? ' done' : '') + '"' + (x.open ? '' : ' data-a="toggle" data-i="' + i + '" style="cursor:pointer"') + '>' +
     '<div class="row"><button class="head grow" data-a="toggle" data-i="' + i + '"><span class="grow"><span class="name" style="display:block">' + esc(ex.name) + (allDone ? ' ✓' : '') + '</span>' + catchupBadge(ex) + '<span class="small muted" style="display:block">' + esc(sub) + '</span></span></button>';
   if (!x.first && !allDone && !onceFor(x.id)) h += '<button class="btn ' + (x.up ? 'orange' : 'ghost') + '" data-a="same" data-i="' + i + '" style="padding:0 12px;font-size:13px">' + (x.up ? 'Log ' + (x.sets[0].w) + ' kg' : '✓ Same') + '</button>';
   h += '</div>';
@@ -1592,7 +1592,7 @@ async function autoBackup(force) {
 }
 
 /* ---------- Boot ---------- */
-const VERSION = '1.3.9';
+const VERSION = '1.4.0';
 load();
 if (navigator.storage && navigator.storage.persist) { navigator.storage.persist().catch(() => {}); }
 route = location.hash.slice(1) || 'home';
