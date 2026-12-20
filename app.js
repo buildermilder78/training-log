@@ -353,6 +353,18 @@ function extraRunAt() {
   const runs = c.map((x, i) => x === 'run' ? i : -1).filter(i => i >= 0); if (runs.length !== 1) return -1;
   const i = (runs[0] + 2) % c.length; return c[i] === 'legs' || c[i] === 'run' ? -1 : i;
 }
+// Weekly run progression: this week's main run = last week's longest run + 10 %.
+function runTarget() {
+  const m = mondayOf(today()), pm = addDays(m, -7);
+  const runs = S.entries.filter(e => e.type === 'run' && e.km > 0);
+  const prev = runs.filter(e => e.date >= pm && e.date < m);
+  let base = prev.length ? Math.max(...prev.map(e => e.km)) : 0, fromLastWeek = !!prev.length;
+  if (!base) { const before = runs.filter(e => e.date < m).sort((a, b) => a.date < b.date ? 1 : -1); if (before[0]) base = before[0].km; }
+  if (!base) return null;
+  const target = fromLastWeek ? Math.max(Math.round(base * 1.1 * 10) / 10, Math.round((base + 0.1) * 10) / 10) : base;
+  const done = runs.some(e => e.date >= m && e.km >= target - 0.001);
+  return { base, target, fromLastWeek, done };
+}
 function totalDays(kind) { return new Set(S.entries.filter(e => e.type === kind).map(e => e.date)).size; }
 function streak(kind) {
   const days = daysWith(kind);
@@ -540,7 +552,7 @@ function renderHome() {
       '<button class="btn quiet" data-a="sleep-edit" style="padding:0 12px">Edit</button><button class="btn ghost" data-a="sleep-ok" style="padding:0 12px">Confirm</button></div>';
   }
 
-  html += '<div class="next"><div class="grow"><div class="small" style="color:#9DB8FF;font-weight:600">Next up</div><div class="title">' + SPLIT_LABEL[next] + (runToday ? '<span style="font-size:20px;color:#F2994A"> + easy run</span>' : '') + '</div>' + (runToday ? '<div class="small" style="color:#F2994A">Second run: short and easy, run 1 min, walk 1 min, about 15 min</div>' : '') + '<div class="small muted">Then ' + after.join(', ') + '</div></div>' +
+  html += '<div class="next"><div class="grow"><div class="small" style="color:#9DB8FF;font-weight:600">Next up</div><div class="title">' + SPLIT_LABEL[next] + (next === 'run' && runTarget() ? '<span style="font-size:20px;color:#F2994A"> ' + fmtKm(runTarget().target) + ' km</span>' : '') + (runToday ? '<span style="font-size:20px;color:#F2994A"> + easy run</span>' : '') + '</div>' + (runToday ? '<div class="small" style="color:#F2994A">Second run: short and easy, run 1 min, walk 1 min, about 15 min</div>' : '') + '<div class="small muted">Then ' + after.join(', ') + '</div></div>' +
     '<button class="btn" data-a="start-next" style="min-height:48px;padding:0 20px;font-size:15px">Start</button></div>';
 
   html += '<div class="stack"><div class="between"><h2 class="soft" style="font-size:13px">Log</h2><button class="tiny" data-a="settings" style="color:#8D939E;min-height:32px">Edit buttons</button></div><div class="logs">';
@@ -1166,6 +1178,14 @@ function advanceCycle(kind) {
 }
 
 /* ---------- Run ---------- */
+function runTargetHtml() {
+  const rt = runTarget();
+  if (!rt) return '<div class="small muted">Start easy. Distance can grow once your knees are happy.</div>';
+  return '<div class="hitem" style="background:#262A31;min-height:auto;padding:10px 12px;flex-direction:column;align-items:flex-start;gap:2px">' +
+    '<span class="small" style="color:#F2994A;font-weight:600">' + (rt.done ? icon('check', ' style="width:14px;height:14px;vertical-align:-2px"') + ' Main run done this week: ' : 'Main run this week: ') + fmtKm(rt.target) + ' km</span>' +
+    '<span class="tiny muted">' + (rt.fromLastWeek ? 'Last week\'s longest run ' + fmtKm(rt.base) + ' km + 10 %. ' : 'No run last week, so repeat ' + fmtKm(rt.base) + ' km. ') + 'Only go longer if your knees felt fine last time, otherwise repeat the distance. The second run stays short: run 1 min, walk 1 min.</span></div>';
+}
+function fmtKm(k) { return String(Math.round(k * 10) / 10); }
 function renderRun() {
   const l = last('run');
   const km = l && l.km ? l.km : '';
@@ -1182,7 +1202,7 @@ function renderRun() {
     dateField('rdate') +
     '<div class="card"><div class="between"><h2>This week</h2><span class="small muted">Goal: ' + goal + ' run' + (goal > 1 ? 's' : '') + '</span></div>' +
     '<div class="row"><div class="grow" style="height:10px;border-radius:999px;background:#262A31;overflow:hidden"><div style="height:100%;width:' + Math.min(100, Math.round(wk.count / goal * 100)) + '%;background:#F2994A;border-radius:999px"></div></div><span class="small" style="font-weight:600">' + wk.count + ' of ' + goal + '</span></div>' +
-    '<div class="small muted">' + (l && l.km ? 'Next run: keep ' + l.km + ' km, or add 0.5 km if your knees felt fine.' : 'Start easy. Distance can grow once your knees are happy.') + '</div></div>';
+    runTargetHtml() + '</div>';
   if (recent.length) {
     html += '<div class="stack" style="gap:6px"><h2>Recent runs</h2>' + recent.map(r =>
       '<div class="hitem" style="min-height:44px"><span class="soft grow">' + short(r.date) + '</span><span style="font-weight:600">' + (r.km ? r.km + ' km' + (r.sec ? ' in ' + mmss(r.sec) : '') : (r.sec ? mmss(r.sec) + ' min' : (r.min ? r.min + ' min' : ''))) + '</span><span class="small muted">' + (r.km && r.sec ? mmss(r.sec / r.km) + ' /km' : '') + '</span></div>').join('') + '</div>';
@@ -1562,7 +1582,7 @@ async function autoBackup(force) {
 }
 
 /* ---------- Boot ---------- */
-const VERSION = '1.3.7';
+const VERSION = '1.3.8';
 load();
 if (navigator.storage && navigator.storage.persist) { navigator.storage.persist().catch(() => {}); }
 route = location.hash.slice(1) || 'home';
