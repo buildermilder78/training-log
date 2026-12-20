@@ -347,6 +347,12 @@ function daysWith(kind) {
   S.entries.forEach(e => { if (kind === 'all' || e.type === kind) set.add(e.date); });
   return set;
 }
+// With 2 runs a week, the second easy run goes on the session two steps after the cycle's run (not on leg day).
+function extraRunAt() {
+  const c = S.settings.cycle; if ((S.settings.runGoal || 1) < 2) return -1;
+  const runs = c.map((x, i) => x === 'run' ? i : -1).filter(i => i >= 0); if (runs.length !== 1) return -1;
+  const i = (runs[0] + 2) % c.length; return c[i] === 'legs' || c[i] === 'run' ? -1 : i;
+}
 function totalDays(kind) { return new Set(S.entries.filter(e => e.type === kind).map(e => e.date)).size; }
 function streak(kind) {
   const days = daysWith(kind);
@@ -496,7 +502,9 @@ function renderHome() {
   const smoke = abstainDays('smoke'), alc = abstainDays('alcohol');
   const y = S.settings.yoga;
   const next = S.settings.cycle[S.settings.cycleIndex % S.settings.cycle.length];
-  const after = [1, 2, 3].map(i => SPLIT_LABEL[S.settings.cycle[(S.settings.cycleIndex + i) % S.settings.cycle.length]]);
+  const xr = extraRunAt(), cl = S.settings.cycle.length;
+  const after = [1, 2, 3].map(i => { const k = (S.settings.cycleIndex + i) % cl; return SPLIT_LABEL[S.settings.cycle[k]] + (k === xr ? ' + run' : ''); });
+  const runToday = S.settings.cycleIndex % cl === xr;
   const slept = S.sleep.some(s => s.date === t);
   const due = backupDue();
 
@@ -532,7 +540,7 @@ function renderHome() {
       '<button class="btn quiet" data-a="sleep-edit" style="padding:0 12px">Edit</button><button class="btn ghost" data-a="sleep-ok" style="padding:0 12px">Confirm</button></div>';
   }
 
-  html += '<div class="next"><div class="grow"><div class="small" style="color:#9DB8FF;font-weight:600">Next up</div><div class="title">' + SPLIT_LABEL[next] + '</div><div class="small muted">Then ' + after.join(', ') + '</div></div>' +
+  html += '<div class="next"><div class="grow"><div class="small" style="color:#9DB8FF;font-weight:600">Next up</div><div class="title">' + SPLIT_LABEL[next] + (runToday ? '<span style="font-size:20px;color:#F2994A"> + easy run</span>' : '') + '</div>' + (runToday ? '<div class="small" style="color:#F2994A">Second run of the week: easy, about 2.5 km</div>' : '') + '<div class="small muted">Then ' + after.join(', ') + '</div></div>' +
     '<button class="btn" data-a="start-next" style="min-height:48px;padding:0 20px;font-size:15px">Start</button></div>';
 
   html += '<div class="stack"><div class="between"><h2 class="soft" style="font-size:13px">Log</h2><button class="tiny" data-a="settings" style="color:#8D939E;min-height:32px">Edit buttons</button></div><div class="logs">';
@@ -1439,7 +1447,7 @@ function renderSettings() {
     '<div class="tiny muted" style="line-height:1.45">Your music keeps playing. The sound and timer only work while the app is on screen, so keeping the screen on helps.</div></div>';
   html += '<div class="card"><h2>Runs per week</h2><div class="seg">' + [1, 2, 3].map(n => '<button data-a="rgoal" data-n="' + n + '" aria-pressed="' + (st.runGoal === n) + '">' + n + '</button>').join('') + '</div></div>';
   html += '<div class="card"><h2>Sleep</h2><div class="row"><label class="field grow">Bedtime<input class="text" type="time" id="setbed" value="' + esc(st.bed) + '"></label><label class="field grow">Wake up<input class="text" type="time" id="setwake" value="' + esc(st.wake) + '"></label></div></div>';
-  html += '<div class="card"><h2>Gym cycle</h2><div class="small muted">Tap the session that comes next. The cycle continues from there.</div><div class="seg" style="grid-auto-flow:row;grid-template-columns:repeat(3,1fr)">' + st.cycle.map((c, i) => '<button data-a="setnext" data-i="' + i + '" aria-pressed="' + (i === st.cycleIndex % st.cycle.length) + '">' + (i + 1) + '. ' + SPLIT_LABEL[c] + '</button>').join('') + '</div></div>';
+  html += '<div class="card"><h2>Gym cycle</h2><div class="small muted">Tap the session that comes next. The cycle continues from there.</div><div class="seg" style="grid-auto-flow:row;grid-template-columns:repeat(3,1fr)">' + st.cycle.map((c, i) => '<button data-a="setnext" data-i="' + i + '" aria-pressed="' + (i === st.cycleIndex % st.cycle.length) + '">' + (i + 1) + '. ' + SPLIT_LABEL[c] + (i === extraRunAt() ? ' + run' : '') + '</button>').join('') + '</div>' + (extraRunAt() >= 0 ? '<div class="tiny muted">With 2 runs a week, the second easy run comes with the session marked + run.</div>' : '') + '</div>';
   html += '<div class="tiny muted" style="text-align:center">Training Log, works offline. Version ' + VERSION + '</div>';
   view.innerHTML = html;
   ['setbed', 'setwake'].forEach(id => { document.getElementById(id).onchange = e => { st[id === 'setbed' ? 'bed' : 'wake'] = e.target.value; save(); }; });
@@ -1554,7 +1562,7 @@ async function autoBackup(force) {
 }
 
 /* ---------- Boot ---------- */
-const VERSION = '1.3.5';
+const VERSION = '1.3.6';
 load();
 if (navigator.storage && navigator.storage.persist) { navigator.storage.persist().catch(() => {}); }
 route = location.hash.slice(1) || 'home';
