@@ -540,7 +540,7 @@ function renderHome() {
       '<button class="btn quiet" data-a="sleep-edit" style="padding:0 12px">Edit</button><button class="btn ghost" data-a="sleep-ok" style="padding:0 12px">Confirm</button></div>';
   }
 
-  html += '<div class="next"><div class="grow"><div class="small" style="color:#9DB8FF;font-weight:600">Next up</div><div class="title">' + SPLIT_LABEL[next] + (runToday ? '<span style="font-size:20px;color:#F2994A"> + easy run</span>' : '') + '</div>' + (runToday ? '<div class="small" style="color:#F2994A">Second run of the week: easy, about 2.5 km</div>' : '') + '<div class="small muted">Then ' + after.join(', ') + '</div></div>' +
+  html += '<div class="next"><div class="grow"><div class="small" style="color:#9DB8FF;font-weight:600">Next up</div><div class="title">' + SPLIT_LABEL[next] + (runToday ? '<span style="font-size:20px;color:#F2994A"> + easy run</span>' : '') + '</div>' + (runToday ? '<div class="small" style="color:#F2994A">Second run: short and easy, run 1 min, walk 1 min, about 15 min</div>' : '') + '<div class="small muted">Then ' + after.join(', ') + '</div></div>' +
     '<button class="btn" data-a="start-next" style="min-height:48px;padding:0 20px;font-size:15px">Start</button></div>';
 
   html += '<div class="stack"><div class="between"><h2 class="soft" style="font-size:13px">Log</h2><button class="tiny" data-a="settings" style="color:#8D939E;min-height:32px">Edit buttons</button></div><div class="logs">';
@@ -1562,7 +1562,7 @@ async function autoBackup(force) {
 }
 
 /* ---------- Boot ---------- */
-const VERSION = '1.3.6';
+const VERSION = '1.3.7';
 load();
 if (navigator.storage && navigator.storage.persist) { navigator.storage.persist().catch(() => {}); }
 route = location.hash.slice(1) || 'home';
