@@ -347,6 +347,7 @@ function daysWith(kind) {
   S.entries.forEach(e => { if (kind === 'all' || e.type === kind) set.add(e.date); });
   return set;
 }
+function totalDays(kind) { return new Set(S.entries.filter(e => e.type === kind).map(e => e.date)).size; }
 function streak(kind) {
   const days = daysWith(kind);
   let d = today();
@@ -517,8 +518,8 @@ function renderHome() {
   }
 
   html += '<div class="counters">' +
-    '<button class="counter" data-a="yoga"><span class="lbl" style="color:' + ACT.yoga.text + '">' + icon('yoga') + 'Yoga</span><span class="num">' + yS + '<small> ' + (yS === 1 ? 'day' : 'days') + '</small></span>' + (didOn('yoga', t) ? '<span class="tiny muted">Done today</span>' : '<span class="tiny" style="color:#FF8A80">Open today</span>') + '</button>' +
-    '<button class="counter" data-a="meditate"><span class="lbl" style="color:#F2D45C">' + icon('meditate') + 'Meditate</span><span class="num">' + mS + '<small> ' + (mS === 1 ? 'day' : 'days') + '</small></span><span class="tiny" style="color:' + (openCount ? '#F2D45C' : '#A3A9B4') + '">' + (openCount === 2 ? '2 open today' : openCount === 1 ? (slots.morning ? 'Evening open' : 'Morning open') : 'Both done') + '</span></button>' +
+    '<button class="counter" data-a="yoga"><span class="lbl" style="color:' + ACT.yoga.text + '">' + icon('yoga') + 'Yoga</span><span class="num">' + yS + '<small> in a row</small></span><span class="tiny muted">' + totalDays('yoga') + ' days in total</span>' + (didOn('yoga', t) ? '<span class="tiny muted">Done today</span>' : '<span class="tiny" style="color:#FF8A80">Open today</span>') + '</button>' +
+    '<button class="counter" data-a="meditate"><span class="lbl" style="color:#F2D45C">' + icon('meditate') + 'Meditate</span><span class="num">' + mS + '<small> in a row</small></span><span class="tiny muted">' + totalDays('meditate') + ' days in total</span><span class="tiny" style="color:' + (openCount ? '#F2D45C' : '#A3A9B4') + '">' + (openCount === 2 ? '2 open today' : openCount === 1 ? (slots.morning ? 'Evening open' : 'Morning open') : 'Both done') + '</span></button>' +
     '<button class="counter" data-a="abstain"><span class="lbl">' + icon('shield') + '0,0</span>' +
       (smoke == null && alc == null ? '<span class="tiny muted" style="margin-top:4px">Tap to set your start dates</span>' :
       '<span class="stack" style="gap:1px;margin-top:2px"><span class="duo">' + (smoke == null ? '–' : smoke) + '<small> smoke-free</small></span><span class="duo">' + (alc == null ? '–' : alc) + '<small> alcohol-free</small></span></span>') +
@@ -1469,7 +1470,7 @@ function backupDue() {
   if (!S.entries.length) return '';
   if (!lastB) return 'No backup yet. Save a copy to your Drive.';
   const d = diff(today(), lastB.slice(0, 10));
-  if (d >= b.every) return 'Last backup ' + d + ' days ago.';
+  if (d >= b.every) return 'Last backup ' + (d === 1 ? 'yesterday.' : d + ' days ago.');
   return '';
 }
 async function exportBackup() {
@@ -1553,7 +1554,7 @@ async function autoBackup(force) {
 }
 
 /* ---------- Boot ---------- */
-const VERSION = '1.3.4';
+const VERSION = '1.3.5';
 load();
 if (navigator.storage && navigator.storage.persist) { navigator.storage.persist().catch(() => {}); }
 route = location.hash.slice(1) || 'home';
