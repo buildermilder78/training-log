@@ -798,7 +798,17 @@ function openGymPicker() {
   openSheet(html, (a, b) => { if (a === 'split') { closeSheet(); startGym(b.dataset.s); } });
 }
 function startGym(split) {
-  if (S.draft && S.draft.split !== split && S.draft.exercises.some(x => x.sets.some(s => s.done))) { go('gym'); toast('Finish or discard your open session first'); return; }
+  if (S.draft && S.draft.split !== split && S.draft.exercises.some(x => x.sets.some(s => s.done))) {
+    const D = S.draft, n = D.exercises.reduce((a, x) => a + x.sets.filter(st => st.done).length, 0);
+    openSheet('<h2>' + SPLIT_LABEL[D.split] + ' session is still open</h2><div class="soft">' + (D.editId ? 'You were editing ' + SPLIT_LABEL[D.split] + ' from ' + short(D.date) + '.' : 'From ' + short(D.date) + ', ' + n + ' set' + (n === 1 ? '' : 's') + ' ticked, not finished yet.') + ' What do you want to do before you start ' + SPLIT_LABEL[split] + '?</div>' +
+      '<button class="btn big" data-a="open">Open ' + SPLIT_LABEL[D.split] + '</button>' +
+      '<button class="btn big quiet" data-a="drop" style="color:#FF8A80">' + (D.editId ? 'Cancel editing' : 'Discard it') + ' and start ' + SPLIT_LABEL[split] + '</button>', a => {
+      closeSheet();
+      if (a === 'open') go('gym');
+      if (a === 'drop') { const old = S.draft; S.draft = null; save(); startGym(split); toast(SPLIT_LABEL[old.split] + ' ' + (old.editId ? 'editing cancelled' : 'discarded'), old.editId ? null : 'Undo', old.editId ? null : () => { S.draft = old; save(); go('gym'); }); }
+    });
+    return;
+  }
   if (!S.draft || S.draft.split !== split) {
     S.draft = { split, date: today(), started: Date.now(), sel: null, exercises: exList(split).map(id => draftEx(id)) };
     S.draft.exercises[0].open = true;
@@ -1582,7 +1592,7 @@ async function autoBackup(force) {
 }
 
 /* ---------- Boot ---------- */
-const VERSION = '1.3.8';
+const VERSION = '1.3.9';
 load();
 if (navigator.storage && navigator.storage.persist) { navigator.storage.persist().catch(() => {}); }
 route = location.hash.slice(1) || 'home';
