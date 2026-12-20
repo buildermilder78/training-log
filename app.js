@@ -644,20 +644,21 @@ function programFields(name, len, day) {
 }
 
 /* ---------- Sheets: meditate ---------- */
-function openMeditate() {
-  const t = today();
+function openMeditate(day) {
+  const t = DATE_RE.test(day || '') && day <= today() ? day : today();
   const s = medSlots(t);
   const slotBtn = (slot, label) => s[slot]
     ? '<button class="btn big quiet" data-a="m-undo" data-slot="' + slot + '">' + icon('check', ' style="width:18px;height:18px"') + label + ' done</button>'
     : '<button class="btn big" data-a="m-log" data-slot="' + slot + '" style="background:#F2D45C;color:#0F131A">Log ' + label.toLowerCase() + '</button>';
-  const html = '<h2>Meditate</h2><div class="small muted">One tap logs a session.</div>' +
+  const html = '<h2>Meditate</h2><div class="small muted">One tap logs a session' + (t === today() ? ' for today.' : ' for ' + short(t) + '.') + '</div>' +
+    dateField('mdate', t) +
     slotBtn('morning', 'Morning') + slotBtn('evening', 'Evening') +
     '<label class="field">Minutes<input class="text" id="mmin" inputmode="numeric" value="10"></label>';
   openSheet(html, (a, b) => {
     const slot = b.dataset.slot;
     if (a === 'm-log') {
       const e = { id: uid(), t: Date.now(), type: 'meditate', date: t, slot, min: num(val('#mmin')) || 10 };
-      S.entries.push(e); save(); closeSheet(); render(); toast((slot === 'morning' ? 'Morning' : 'Evening') + ' meditation logged');
+      S.entries.push(e); save(); closeSheet(); render(); toast((slot === 'morning' ? 'Morning' : 'Evening') + ' meditation logged' + (t === today() ? '' : ' for ' + short(t)));
     }
     if (a === 'm-undo') {
       const idx = S.entries.findIndex(e => e.type === 'meditate' && e.date === t && (e.slot || 'evening') === slot);
@@ -665,6 +666,8 @@ function openMeditate() {
       closeSheet(); render(); toast('Session removed');
     }
   });
+  const md = sheet.querySelector('#mdate');
+  if (md) md.addEventListener('change', () => { if (DATE_RE.test(md.value) && md.value !== t) openMeditate(md.value); });
 }
 
 /* ---------- Sheets: generic activity ---------- */
@@ -1550,7 +1553,7 @@ async function autoBackup(force) {
 }
 
 /* ---------- Boot ---------- */
-const VERSION = '1.3.3';
+const VERSION = '1.3.4';
 load();
 if (navigator.storage && navigator.storage.persist) { navigator.storage.persist().catch(() => {}); }
 route = location.hash.slice(1) || 'home';
