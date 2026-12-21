@@ -588,20 +588,20 @@ function runsThisWeek() {
   return { count: runs.length, km: runs.reduce((s, r) => s + (r.km || 0), 0) };
 }
 function weekCard(t) {
-  const mon = mondayOf(t);
-  const names = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const start = addDays(t, -6);
+  const names = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   const used = new Set();
   let cols = '';
   for (let i = 0; i < 7; i++) {
-    const d = addDays(mon, i);
+    const d = addDays(start, i);
     const kinds = [];
     entriesOn(d).forEach(e => { if (!kinds.includes(e.type)) kinds.push(e.type); });
     kinds.forEach(k => used.add(k));
-    cols += '<div class="day' + (d === t ? ' today' : '') + '"><span>' + names[i] + '</span><span class="chips">' +
+    cols += '<div class="day' + (d === t ? ' today' : '') + '"><span>' + (d === t ? 'Today' : names[parse(d).getDay()]) + '</span><span class="chips">' +
       kinds.slice(0, 4).map(k => { const a = act(k); return '<span class="letter" style="background:' + a.color + ';color:' + a.ink + '">' + esc(a.letter) + '</span>'; }).join('') + '</span></div>';
   }
   const legend = Array.from(used).map(k => '<span>' + esc(act(k).letter) + ' ' + esc(act(k).label) + '</span>').join('');
-  return '<div class="card" style="padding:10px;gap:6px"><h2 class="soft" style="font-size:13px;padding:0 4px">This week</h2><div class="week">' + cols + '</div>' + (legend ? '<div class="legend">' + legend + '</div>' : '') + '</div>';
+  return '<div class="card" style="padding:10px;gap:6px"><h2 class="soft" style="font-size:13px;padding:0 4px">Last 7 days</h2><div class="week">' + cols + '</div>' + (legend ? '<div class="legend">' + legend + '</div>' : '') + '</div>';
 }
 
 handlers.settings = () => go('settings');
@@ -1592,7 +1592,7 @@ async function autoBackup(force) {
 }
 
 /* ---------- Boot ---------- */
-const VERSION = '1.4.1';
+const VERSION = '1.4.2';
 load();
 if (navigator.storage && navigator.storage.persist) { navigator.storage.persist().catch(() => {}); }
 route = location.hash.slice(1) || 'home';
