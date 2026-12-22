@@ -103,7 +103,7 @@ const VIDEOS = {
   'pull-1': [{ v: 'hQgFixeXdZo', note: '' }],
   'pull-2': [{ v: 'W22YYKssrJg', note: '' }, { v: 'b80Ek9clN98', note: 'Alternative: chest down on an incline bench' }],
   'pull-3': [{ url: 'https://www.muscleandstrength.com/exercises/incline-bench-two-arm-dumbbell-row.html', note: 'Chest on the incline bench, both arms. Opens the Muscle & Strength exercise page.' }],
-  'pull-4': [{ v: 'OXkux-8AplQ', note: '' }],
+  'pull-4': [{ v: 'jDqNQsNQBps', note: '' }],
   'pull-5': [{ v: 'Wxz45jTsGpU', note: '' }],
   'pull-6': [{ v: '7pE90Lysxss', note: 'Shown with both arms. You do one arm at a time.' }],
   'pull-11': [{ v: 'Sg7hRIo4GKU', note: '' }],
@@ -1592,7 +1592,7 @@ async function autoBackup(force) {
 }
 
 /* ---------- Boot ---------- */
-const VERSION = '1.4.2';
+const VERSION = '1.4.3';
 load();
 if (navigator.storage && navigator.storage.persist) { navigator.storage.persist().catch(() => {}); }
 route = location.hash.slice(1) || 'home';
